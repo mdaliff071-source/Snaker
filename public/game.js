@@ -82,6 +82,8 @@
         if (data.type === "welcome") {
           myId = data.id;
           world = data.world || world;
+        } else if (data.type === "notice") {
+          gameStatus.textContent = data.message || "Game updated";
         } else if (data.type === "state") {
           snapshot = data;
           shownEffects = (data.players || []).filter(p => p.eatEffect && p.eatEffect.until > Date.now());
@@ -103,7 +105,11 @@
       if (socket !== nextSocket) return;
       stopSending();
       socket = null;
-      showMenu();
+      if (!game.hidden) {
+        gameStatus.textContent = "Connection lost. Please return to menu and reconnect.";
+      } else {
+        showMenu();
+      }
     });
   }
 
