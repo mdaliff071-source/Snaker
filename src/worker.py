@@ -47,7 +47,7 @@ class Default(WorkerEntrypoint):
         if url.path == "/ws":
             if request.method != "GET":
                 return Response("GET required", status=405)
-            if request.headers.get("Upgrade", "").lower() != "websocket":
+            if (request.headers.get("Upgrade") or "").lower() != "websocket":
                 return Response("WebSocket upgrade required", status=426)
 
             room_id = self.env.GAME_ROOM.idFromName("snaker-public-room")
