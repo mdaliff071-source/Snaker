@@ -9,7 +9,6 @@
   const playerList = document.getElementById("playerList");
   const steer = document.getElementById("steer");
   const knob = steer.querySelector("span");
-
   const colors = {
     lime:"#9be34d", cyan:"#52d9ef", violet:"#a78bfa",
     orange:"#ff9b4a", pink:"#ff78b7", gold:"#ffd45a"
@@ -17,17 +16,18 @@
 
   let socket = null;
   let myId = null;
-  let world = {w:2400,h:1600};
-  let snapshot = {players:[],foods:[]};
+  let world = { w:2400, h:1600 };
+  let snapshot = { players:[], foods:[] };
   let angle = 0;
   let pointerId = null;
   let sendTimer = null;
+  let animationId = 0;
 
   function resize() {
     const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
     canvas.width = Math.floor(innerWidth * dpr);
     canvas.height = Math.floor(innerHeight * dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener("resize", resize);
   resize();
@@ -44,18 +44,25 @@
   document.getElementById("play").addEventListener("click", connect);
   document.getElementById("exit").addEventListener("click", () => {
     stopSending();
-    if (socket) socket.close(1000,"Player returned to menu");
+    if (socket) socket.close(1000, "Returned to menu");
+    else showMenu();
   });
 
+  function showMenu() {
+    game.hidden = true;
+    menu.hidden = false;
+    status.textContent = "Disconnected. Tap Play Online to reconnect.";
+  }
+
   function connect() {
-    if (socket && socket.readyState === WebSocket.OPEN) return;
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
     const name = document.getElementById("playerName").value.trim() || "Player";
     const skin = document.getElementById("skin").value;
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const url = protocol + "//" + location.host + "/ws?name=" +
       encodeURIComponent(name) + "&skin=" + encodeURIComponent(skin);
 
-    status.textContent = "Connecting to game...";
+    status.textContent = "Connecting to the arena...";
     const nextSocket = new WebSocket(url);
     socket = nextSocket;
 
@@ -79,13 +86,13 @@
           updateHud();
         }
       } catch (_) {
-        gameStatus.textContent = "Received an invalid game update";
+        gameStatus.textContent = "Invalid game update";
       }
     });
 
     nextSocket.addEventListener("error", () => {
       if (socket === nextSocket) {
-        status.textContent = "Connection failed. Check the Worker deployment.";
+        status.textContent = "Connection failed. Check Worker deployment.";
         gameStatus.textContent = "Connection error";
       }
     });
@@ -94,9 +101,7 @@
       if (socket !== nextSocket) return;
       stopSending();
       socket = null;
-      game.hidden = true;
-      menu.hidden = false;
-      status.textContent = "Disconnected. Tap Play Online to reconnect.";
+      showMenu();
     });
   }
 
@@ -104,7 +109,7 @@
     stopSending();
     sendTimer = window.setInterval(() => {
       if (socket && socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({angle}));
+        socket.send(JSON.stringify({ angle }));
       }
     }, 50);
   }
@@ -118,25 +123,25 @@
 
   function updateHud() {
     const me = snapshot.players.find(player => player.id === myId);
-    if (me) scoreBox.textContent = "Score: " + me.score;
+    if (me) scoreBox.textContent = String(me.score);
     playerList.replaceChildren();
-    [...snapshot.players]
-      .sort((a,b) => b.score - a.score)
-      .slice(0,6)
-      .forEach(player => {
-        const li = document.createElement("li");
-        li.textContent = player.name + " — " + player.score;
-        playerList.appendChild(li);
-      });
+    [...snapshot.players].sort((a, b) => b.score - a.score).slice(0, 6).forEach(player => {
+      const li = document.createElement("li");
+      li.textContent = player.name + " — " + player.score;
+      playerList.appendChild(li);
+    });
   }
 
-  function aimFromScreen(x,y) {
-    angle = Math.atan2(y - innerHeight/2, x - innerWidth/2);
+  function aimFromScreen(x, y) {
+    angle = Math.atan2(y - innerHeight / 2, x - innerWidth / 2);
   }
 
   canvas.addEventListener("pointerdown", event => {
-    if (event.target === steer || steer.contains(event.target)) return;
-    aimFromScreen(event.clientX,event.clientY);
+    if (steer.contains(event.target)) return;
+    aimFromScreen(event.clientX, event.clientY);
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (event.pointerType === "mouse" && event.buttons) aimFromScreen(event.clientX, event.clientY);
   });
 
   steer.addEventListener("pointerdown", event => {
@@ -147,65 +152,71 @@
   steer.addEventListener("pointermove", event => {
     if (event.pointerId === pointerId) steerAt(event);
   });
+
   function steerAt(event) {
     const rect = steer.getBoundingClientRect();
-    const cx = rect.left + rect.width/2;
-    const cy = rect.top + rect.height/2;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
     let dx = event.clientX - cx;
     let dy = event.clientY - cy;
     const max = rect.width * .34;
-    const distance = Math.hypot(dx,dy) || 1;
-    if (distance > max) { dx = dx/distance*max; dy = dy/distance*max; }
+    const distance = Math.hypot(dx, dy) || 1;
+    if (distance > max) {
+      dx = dx / distance * max;
+      dy = dy / distance * max;
+    }
     knob.style.transform = "translate(" + dx + "px," + dy + "px)";
-    if (Math.hypot(dx,dy) > 5) angle = Math.atan2(dy,dx);
+    if (Math.hypot(dx, dy) > 5) angle = Math.atan2(dy, dx);
   }
+
   function releaseSteer(event) {
     if (event.pointerId !== pointerId) return;
     pointerId = null;
     knob.style.transform = "translate(0,0)";
   }
-  steer.addEventListener("pointerup",releaseSteer);
-  steer.addEventListener("pointercancel",releaseSteer);
+  steer.addEventListener("pointerup", releaseSteer);
+  steer.addEventListener("pointercancel", releaseSteer);
 
   window.addEventListener("keydown", event => {
     const directions = {
-      ArrowRight:0, ArrowDown:Math.PI/2,
-      ArrowLeft:Math.PI, ArrowUp:-Math.PI/2
+      ArrowRight:0, ArrowDown:Math.PI / 2,
+      ArrowLeft:Math.PI, ArrowUp:-Math.PI / 2,
+      d:0, s:Math.PI / 2, a:Math.PI, w:-Math.PI / 2
     };
-    if (Object.prototype.hasOwnProperty.call(directions,event.key)) {
+    if (Object.prototype.hasOwnProperty.call(directions, event.key)) {
       angle = directions[event.key];
       event.preventDefault();
     }
   });
 
   function draw() {
-    requestAnimationFrame(draw);
+    animationId = requestAnimationFrame(draw);
     if (game.hidden) return;
 
     const me = snapshot.players.find(player => player.id === myId);
-    const camX = me ? me.x : world.w/2;
-    const camY = me ? me.y : world.h/2;
-    const scale = Math.min(innerWidth/900, innerHeight/650, 1.25);
+    const camX = me ? me.x : world.w / 2;
+    const camY = me ? me.y : world.h / 2;
+    const scale = Math.min(innerWidth / 900, innerHeight / 650, 1.25);
 
-    ctx.clearRect(0,0,innerWidth,innerHeight);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
     ctx.save();
-    ctx.translate(innerWidth/2-camX*scale,innerHeight/2-camY*scale);
-    ctx.scale(scale,scale);
+    ctx.translate(innerWidth / 2 - camX * scale, innerHeight / 2 - camY * scale);
+    ctx.scale(scale, scale);
 
-    ctx.fillStyle = "#101522";
-    ctx.fillRect(0,0,world.w,world.h);
-    ctx.strokeStyle = "#273247";
+    ctx.fillStyle = "#101827";
+    ctx.fillRect(0, 0, world.w, world.h);
+    ctx.strokeStyle = "#26354c";
     ctx.lineWidth = 1;
-    for (let x=0;x<world.w;x+=80) {
-      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,world.h); ctx.stroke();
+    for (let x = 0; x <= world.w; x += 80) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, world.h); ctx.stroke();
     }
-    for (let y=0;y<world.h;y+=80) {
-      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(world.w,y); ctx.stroke();
+    for (let y = 0; y <= world.h; y += 80) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(world.w, y); ctx.stroke();
     }
 
     for (const food of snapshot.foods || []) {
       ctx.fillStyle = food.color;
-      ctx.beginPath(); ctx.arc(food.x,food.y,food.r,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(food.x, food.y, food.r, 0, Math.PI * 2); ctx.fill();
     }
 
     for (const player of snapshot.players || []) {
@@ -216,25 +227,31 @@
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         ctx.beginPath();
-        player.trail.forEach((point,index) => {
-          if (index === 0) ctx.moveTo(point[0],point[1]);
-          else ctx.lineTo(point[0],point[1]);
+        player.trail.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(point[0], point[1]);
+          else ctx.lineTo(point[0], point[1]);
         });
         ctx.stroke();
       }
       ctx.fillStyle = color;
-      ctx.beginPath(); ctx.arc(player.x,player.y,12,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(player.x, player.y, 12, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#142033";
       ctx.beginPath();
-      ctx.arc(player.x+Math.cos(player.angle)*5-2,player.y+Math.sin(player.angle)*5-2,2.5,0,Math.PI*2);
+      ctx.arc(player.x + Math.cos(player.angle) * 5 - 2,
+        player.y + Math.sin(player.angle) * 5 - 2, 2.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#fff";
       ctx.font = "18px system-ui";
       ctx.textAlign = "center";
-      ctx.fillText(player.name,player.x,player.y-22);
+      ctx.fillText(player.name, player.x, player.y - 22);
     }
     ctx.restore();
   }
 
   draw();
+  window.addEventListener("pagehide", () => {
+    stopSending();
+    if (socket) socket.close();
+    if (animationId) cancelAnimationFrame(animationId);
+  });
 })();
