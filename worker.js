@@ -10,6 +10,7 @@ function makeFood() {
     y: 30 + Math.floor(Math.random() * (WORLD_H - 60)),
     r: 5 + Math.floor(Math.random() * 5),
     color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)],
+    value: 1,
     multiplier: (() => { const roll = Math.random(); return roll < 0.025 ? 10 : roll < 0.09 ? 5 : roll < 0.24 ? 2 : 1; })()
   };
 }
@@ -138,10 +139,11 @@ export class GameRoom {
             player.activeMultiplier = 1;
             player.multiplierUntil = 0;
           }
-          const points = player.multiplierUntil > eatenAt ? player.activeMultiplier : 1;
+          const baseValue = Number.isFinite(food.value) ? Math.max(1, Math.floor(food.value)) : 1;
+          const points = baseValue * (player.multiplierUntil > eatenAt ? player.activeMultiplier : 1);
           player.score += points;
-          player.length += 1;
-          player.eatEffect = { text: points > 1 ? "×" + points + "  +" + points : "+1", until: eatenAt + 900 };
+          player.length += points;
+          player.eatEffect = { text: points > 1 ? "+" + points : "+1", until: eatenAt + 900 };
           this.foods[i] = makeFood();
         }
       }
@@ -162,6 +164,27 @@ export class GameRoom {
         if (hit) break;
       }
       if (hit) {
+        // Turn the dead snake's score into collectible food; total dropped value equals its score.
+        const totalValue = Math.max(0, Math.floor(player.score));
+        const dropCount = Math.min(60, totalValue);
+        if (dropCount > 0) {
+          const baseValue = Math.floor(totalValue / dropCount);
+          let remainder = totalValue % dropCount;
+          for (let i = 0; i < dropCount; i++) {
+            const value = baseValue + (remainder-- > 0 ? 1 : 0);
+            const angle = Math.random() * Math.PI * 2;
+            const distance = 18 + Math.random() * 85;
+            this.foods.push({
+              x: Math.max(12, Math.min(WORLD_W - 12, player.x + Math.cos(angle) * distance)),
+              y: Math.max(12, Math.min(WORLD_H - 12, player.y + Math.sin(angle) * distance)),
+              r: Math.min(15, 5 + Math.sqrt(value) * 1.5),
+              color: "#ffd45a",
+              value,
+              multiplier: 1,
+              dropped: true
+            });
+          }
+        }
         player.x = 250 + Math.random() * (WORLD_W - 500);
         player.y = 250 + Math.random() * (WORLD_H - 500);
         player.angle = Math.random() * Math.PI * 2;
