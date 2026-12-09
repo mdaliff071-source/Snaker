@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#101522"><title>Snaker Online</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<main id="menu" class="panel"><h1>🐍 Snaker Online</h1><p>Play with other people online</p>
+<label>Player name<input id="playerName" maxlength="16" value="Player"></label>
+<label>Choose snake<select id="skin"><option value="lime">Lime</option><option value="cyan">Cyan</option><option value="violet">Violet</option><option value="orange">Orange</option><option value="pink">Pink</option><option value="gold">Gold</option></select></label>
+<button id="play">Play Online</button><button id="full" class="secondary">Fullscreen</button><p id="status">Ready to play</p></main>
+<section id="game" hidden><canvas id="world"></canvas><div id="hud"><span id="score">Score: 0</span><button id="exit">Menu</button></div><div id="leaderboard"></div><div id="steer">◉</div></section>
+<script src="/static/game.js"></script></body></html>
