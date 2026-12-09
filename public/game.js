@@ -19,6 +19,7 @@
   let world = { w:2400, h:1600 };
   let snapshot = { players:[], foods:[] };
   let angle = 0;
+  let shownEffects = [];
   let pointerId = null;
   let sendTimer = null;
   let animationId = 0;
@@ -83,6 +84,7 @@
           world = data.world || world;
         } else if (data.type === "state") {
           snapshot = data;
+          shownEffects = (data.players || []).filter(p => p.eatEffect && p.eatEffect.until > Date.now());
           updateHud();
         }
       } catch (_) {
@@ -217,6 +219,12 @@
     for (const food of snapshot.foods || []) {
       ctx.fillStyle = food.color;
       ctx.beginPath(); ctx.arc(food.x, food.y, food.r, 0, Math.PI * 2); ctx.fill();
+      if (food.multiplier > 1) {
+        ctx.fillStyle = "#fff3a6";
+        ctx.font = "bold 12px system-ui";
+        ctx.textAlign = "center";
+        ctx.fillText("×" + food.multiplier, food.x, food.y - food.r - 7);
+      }
     }
 
     for (const player of snapshot.players || []) {
@@ -244,6 +252,14 @@
       ctx.font = "18px system-ui";
       ctx.textAlign = "center";
       ctx.fillText(player.name, player.x, player.y - 22);
+      if (player.eatEffect && player.eatEffect.until > Date.now()) {
+        const remaining = Math.max(0, (player.eatEffect.until - Date.now()) / 900);
+        ctx.globalAlpha = Math.min(1, remaining);
+        ctx.fillStyle = "#fff3a6";
+        ctx.font = "bold 22px system-ui";
+        ctx.fillText(player.eatEffect.text, player.x, player.y - 44 - (1 - remaining) * 18);
+        ctx.globalAlpha = 1;
+      }
     }
     ctx.restore();
   }
