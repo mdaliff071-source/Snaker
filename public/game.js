@@ -6,6 +6,7 @@
   const status = document.getElementById("status");
   const gameStatus = document.getElementById("gameStatus");
   const scoreBox = document.getElementById("score");
+  const multiplierTimer = document.getElementById("multiplierTimer");
   const playerList = document.getElementById("playerList");
   const steer = document.getElementById("steer");
   const knob = steer.querySelector("span");
@@ -131,7 +132,20 @@
 
   function updateHud() {
     const me = snapshot.players.find(player => player.id === myId);
-    if (me) scoreBox.textContent = String(me.score);
+    if (me) {
+      scoreBox.textContent = String(me.score);
+      const remaining = Math.max(0, (me.multiplierUntil || 0) - Date.now());
+      if (me.activeMultiplier > 1 && remaining > 0) {
+        const totalSeconds = Math.ceil(remaining / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        multiplierTimer.textContent = "×" + me.activeMultiplier + " BOOST · " + String(minutes).padStart(2,"0") + ":" + String(seconds).padStart(2,"0");
+        multiplierTimer.style.color = "#ffe08a";
+      } else {
+        multiplierTimer.textContent = "×1 · No boost";
+        multiplierTimer.style.color = "#9fb2cc";
+      }
+    }
     playerList.replaceChildren();
     [...snapshot.players].sort((a, b) => b.score - a.score).slice(0, 6).forEach(player => {
       const li = document.createElement("li");
@@ -156,9 +170,10 @@
     pointerId = event.pointerId;
     steer.setPointerCapture(pointerId);
     steerAt(event);
+    event.preventDefault();
   });
   steer.addEventListener("pointermove", event => {
-    if (event.pointerId === pointerId) steerAt(event);
+    if (event.pointerId === pointerId) { steerAt(event); event.preventDefault(); }
   });
 
   function steerAt(event) {
