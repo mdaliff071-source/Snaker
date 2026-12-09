@@ -1,45 +1,49 @@
 # Snaker Online
 
-Snaker is an early online multiplayer snake-game project. The server is written in **Python 3** for Cloudflare Workers. The browser interface uses HTML, CSS and JavaScript because browsers need those files to display the menu and game.
+Snaker is an early online multiplayer snake-game project built with a **JavaScript Cloudflare Worker**, a Durable Object multiplayer room, and a browser frontend.
 
 ## Project structure
 
-- `src/worker.py` — Python 3 Worker entrypoint and Durable Object multiplayer room.
-- `wrangler.jsonc` — Cloudflare Worker, static assets and Durable Object configuration.
-- `pyproject.toml` — Python project and Workers SDK dependencies.
+- `worker.js` — Cloudflare Worker entrypoint and Durable Object multiplayer room.
+- `wrangler.jsonc` — Worker, static assets and Durable Object configuration.
 - `public/index.html` — game menu and canvas.
-- `public/style.css` — responsive design.
+- `public/style.css` — responsive game design.
 - `public/game.js` — browser controls and rendering.
 
-There is no `worker.js`: the Worker entrypoint is Python at `src/worker.py`.
+The Python backend and Python project configuration have been removed. You do not need Python or `uv`.
 
-## Cloudflare Workers Builds settings
+## Deploy with Cloudflare Workers Builds
 
-The previous failed build used `npx wrangler deploy`. Do not use that command for this Python Worker.
+Use these settings:
 
-In the Cloudflare build configuration set:
-
-- Build command: `uv sync`
-- Deploy command: `uv run pywrangler deploy`
 - Root directory: repository root (leave blank if the repo itself is the root).
+- Build command: leave blank.
+- Deploy command: `npx wrangler deploy`.
 
-The `workers-py>=1.9` development dependency is required by the Python Workers runtime SDK.
+Connect the GitHub repository to Cloudflare Workers Builds and deploy. Wrangler will read `wrangler.jsonc`, upload the `public/` assets, and configure the Durable Object.
+
+## Deploy from Termux
+
+You need Node.js and npm in Termux. From the repository folder run:
+
+```bash
+pkg install nodejs-lts -y
+npx wrangler deploy
+```
+
+Follow Cloudflare's login prompts if Wrangler asks you to authenticate.
 
 ## Local development
 
-You need Python 3.13+, Node.js, and uv.
+```bash
+npx wrangler dev
+```
 
-1. Run `uv sync`.
-2. Run `uv run pywrangler dev`.
-3. Open the local URL printed by Wrangler, normally `http://localhost:8787`.
-
-## Deploy manually
-
-Run `uv run pywrangler deploy` and follow Cloudflare's login prompts. The migration in `wrangler.jsonc` creates the SQLite-backed Durable Object class on first deployment.
+Open the local URL printed by Wrangler, normally `http://localhost:8787`.
 
 ## Gameplay
 
-- Online WebSocket room coordinated by a Durable Object.
+- Shared online WebSocket room coordinated by a Durable Object.
 - Player name and six snake colors.
 - Food collection, score and growth.
 - Basic snake collision and respawn.
