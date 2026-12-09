@@ -9,7 +9,8 @@ function makeFood() {
     x: 30 + Math.floor(Math.random() * (WORLD_W - 60)),
     y: 30 + Math.floor(Math.random() * (WORLD_H - 60)),
     r: 5 + Math.floor(Math.random() * 5),
-    color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)]
+    color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)],
+    multiplier: (() => { const roll = Math.random(); return roll < 0.025 ? 10 : roll < 0.09 ? 5 : roll < 0.24 ? 2 : 1; })()
   };
 }
 
@@ -21,10 +22,13 @@ function makePlayer(name, skin) {
     x: 250 + Math.random() * (WORLD_W - 500),
     y: 250 + Math.random() * (WORLD_H - 500),
     angle: Math.random() * Math.PI * 2,
+    targetAngle: Math.random() * Math.PI * 2,
     speed: 155,
+    turnRate: 3.7,
     length: 12,
     score: 0,
-    trail: []
+    trail: [],
+    eatEffect: null
   };
 }
 
@@ -84,7 +88,7 @@ export class GameRoom {
       const data = JSON.parse(String(raw));
       const nextAngle = Number(data.angle);
       if (Number.isFinite(nextAngle)) {
-        session.player.angle = ((nextAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        session.player.targetAngle = ((nextAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       }
     } catch (_) {
       return;
@@ -100,6 +104,10 @@ export class GameRoom {
   advanceWorld(dt) {
     const players = Array.from(this.sessions.values(), item => item.player);
     for (const player of players) {
+      let turn = ((player.targetAngle - player.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const maxTurn = player.turnRate * dt;
+      turn = Math.max(-maxTurn, Math.min(maxTurn, turn));
+      player.angle = (player.angle + turn + Math.PI * 2) % (Math.PI * 2);
       player.x = Math.max(12, Math.min(WORLD_W - 12,
         player.x + Math.cos(player.angle) * player.speed * dt));
       player.y = Math.max(12, Math.min(WORLD_H - 12,
@@ -113,8 +121,9 @@ export class GameRoom {
         const dx = player.x - food.x;
         const dy = player.y - food.y;
         if (dx * dx + dy * dy < 24 * 24) {
-          player.score += 1;
-          player.length += 1;
+          player.score += food.multiplier || 1;
+          player.length += food.multiplier || 1;
+          player.eatEffect = { text: food.multiplier > 1 ? "×" + food.multiplier + "  +" + food.multiplier : "+1", until: now + 900 };
           this.foods[i] = makeFood();
         }
       }
@@ -138,6 +147,7 @@ export class GameRoom {
         player.x = 250 + Math.random() * (WORLD_W - 500);
         player.y = 250 + Math.random() * (WORLD_H - 500);
         player.angle = Math.random() * Math.PI * 2;
+        player.targetAngle = player.angle;
         player.score = 0;
         player.length = 12;
         player.trail = [];
@@ -162,6 +172,7 @@ export class GameRoom {
         angle: player.angle,
         length: player.length,
         score: player.score,
+        eatEffect: player.eatEffect,
         trail: player.trail
       })),
       foods: this.foods
