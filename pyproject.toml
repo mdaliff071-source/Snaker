@@ -1,12 +1,12 @@
 [project]
 name = "snaker"
-version = "0.2.0"
+version = "0.2.1"
 description = "Online multiplayer snake game on Cloudflare Python Workers"
 requires-python = ">=3.13"
 dependencies = []
 
 [dependency-groups]
 dev = [
-  "workers-py",
+  "workers-py>=1.9",
   "workers-runtime-sdk"
 ]
