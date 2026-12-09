@@ -29,6 +29,7 @@ button:active{transform:scale(.98);filter:brightness(.94)}
 .hud-chip{display:flex;flex-direction:column;gap:1px;min-width:106px;padding:9px 14px}
 .hud-label{color:#9fb2cc;font-size:9px;font-weight:850;letter-spacing:1.3px}
 #score{font-size:24px;font-weight:900;line-height:1.15}
+.multiplier-timer{margin-top:3px;color:#9fb2cc;font-size:10px;font-weight:800;letter-spacing:.4px}
 .small{min-height:42px;padding:0 14px;font-size:12px;pointer-events:auto}
 #leaderboard{position:absolute;top:76px;right:14px;min-width:150px;max-width:190px;padding:13px 14px;border:1px solid #496080;border-radius:13px;background:#152239e8;box-shadow:0 5px 20px #0003;font-size:11px}
 #leaderboard b{font-size:10px;letter-spacing:.6px;color:#eaf1fb}
