@@ -24,7 +24,7 @@ function makePlayer(name, skin) {
     angle: Math.random() * Math.PI * 2,
     targetAngle: Math.random() * Math.PI * 2,
     speed: 155,
-    turnRate: 2.8,
+    turnRate: 4.0,
     length: 12,
     score: 0,
     trail: [],
@@ -97,8 +97,13 @@ export class GameRoom {
     const now = Date.now();
     const dt = Math.min(Math.max((now - this.lastUpdate) / 1000, 0), 0.12);
     this.lastUpdate = now;
-    this.advanceWorld(dt);
-    this.broadcast();
+    try {
+      this.advanceWorld(dt);
+      this.broadcast();
+    } catch (error) {
+      console.error("Snaker update error:", error);
+      try { session.socket.send(JSON.stringify({ type: "notice", message: "Game update recovered" })); } catch (_) {}
+    }
   }
 
   advanceWorld(dt) {
@@ -121,9 +126,10 @@ export class GameRoom {
         const dx = player.x - food.x;
         const dy = player.y - food.y;
         if (dx * dx + dy * dy < 24 * 24) {
-          player.score += food.multiplier || 1;
-          player.length += food.multiplier || 1;
-          player.eatEffect = { text: food.multiplier > 1 ? "×" + food.multiplier + "  +" + food.multiplier : "+1", until: Date.now() + 900 };
+          const points = Number.isFinite(food.multiplier) ? Math.max(1, Math.min(10, food.multiplier)) : 1;
+          player.score += points;
+          player.length += points;
+          player.eatEffect = { text: points > 1 ? "×" + points + "  +" + points : "+1", until: Date.now() + 900 };
           this.foods[i] = makeFood();
         }
       }
