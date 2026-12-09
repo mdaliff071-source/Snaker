@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#101522">
+  <title>Snaker Online</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="menu" class="panel">
+    <div class="brand"><span>🐍</span><h1>Snaker Online</h1></div>
+    <p class="subtitle">Play with people around the world</p>
+    <label for="playerName">Player name</label>
+    <input id="playerName" maxlength="16" value="Player" autocomplete="nickname">
+    <label for="skin">Choose your snake</label>
+    <select id="skin">
+      <option value="lime">Lime</option>
+      <option value="cyan">Cyan</option>
+      <option value="violet">Violet</option>
+      <option value="orange">Orange</option>
+      <option value="pink">Pink</option>
+      <option value="gold">Gold</option>
+    </select>
+    <button id="play" class="primary">Play Online</button>
+    <button id="full" class="secondary">Fullscreen</button>
+    <p id="status" role="status">Ready to play</p>
+  </main>
+
+  <section id="game" hidden>
+    <canvas id="world"></canvas>
+    <header id="hud">
+      <div id="score">Score: 0</div>
+      <button id="exit" class="small">Menu</button>
+    </header>
+    <aside id="leaderboard"><b>Players</b><ol id="playerList"></ol></aside>
+    <div id="steer" aria-label="Steering control"><span></span></div>
+    <p id="gameStatus" role="status">Connected</p>
+  </section>
+  <script src="/game.js"></script>
+</body>
+</html>
