@@ -24,9 +24,11 @@ function makePlayer(name, skin) {
     angle: Math.random() * Math.PI * 2,
     targetAngle: Math.random() * Math.PI * 2,
     speed: 155,
-    turnRate: 4.0,
+    turnRate: 8.0,
     length: 12,
     score: 0,
+    activeMultiplier: 1,
+    multiplierUntil: 0,
     trail: [],
     eatEffect: null
   };
@@ -126,10 +128,20 @@ export class GameRoom {
         const dx = player.x - food.x;
         const dy = player.y - food.y;
         if (dx * dx + dy * dy < 24 * 24) {
-          const points = Number.isFinite(food.multiplier) ? Math.max(1, Math.min(10, food.multiplier)) : 1;
+          const eatenAt = Date.now();
+          const foodMultiplier = Number.isFinite(food.multiplier) ? Math.max(1, Math.min(10, food.multiplier)) : 1;
+          if (foodMultiplier > 1 && foodMultiplier > (player.multiplierUntil > eatenAt ? player.activeMultiplier : 1)) {
+            player.activeMultiplier = foodMultiplier;
+            player.multiplierUntil = eatenAt + 30 * 60 * 1000;
+          }
+          if (player.multiplierUntil <= eatenAt) {
+            player.activeMultiplier = 1;
+            player.multiplierUntil = 0;
+          }
+          const points = player.multiplierUntil > eatenAt ? player.activeMultiplier : 1;
           player.score += points;
-          player.length += points;
-          player.eatEffect = { text: points > 1 ? "×" + points + "  +" + points : "+1", until: Date.now() + 900 };
+          player.length += 1;
+          player.eatEffect = { text: points > 1 ? "×" + points + "  +" + points : "+1", until: eatenAt + 900 };
           this.foods[i] = makeFood();
         }
       }
@@ -155,6 +167,8 @@ export class GameRoom {
         player.angle = Math.random() * Math.PI * 2;
         player.targetAngle = player.angle;
         player.score = 0;
+        player.activeMultiplier = 1;
+        player.multiplierUntil = 0;
         player.length = 12;
         player.trail = [];
       }
@@ -178,6 +192,8 @@ export class GameRoom {
         angle: player.angle,
         length: player.length,
         score: player.score,
+        activeMultiplier: player.multiplierUntil > Date.now() ? player.activeMultiplier : 1,
+        multiplierUntil: player.multiplierUntil > Date.now() ? player.multiplierUntil : 0,
         eatEffect: player.eatEffect,
         trail: player.trail
       })),
