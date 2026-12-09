@@ -24,7 +24,7 @@ function makePlayer(name, skin) {
     angle: Math.random() * Math.PI * 2,
     targetAngle: Math.random() * Math.PI * 2,
     speed: 155,
-    turnRate: 3.7,
+    turnRate: 2.8,
     length: 12,
     score: 0,
     trail: [],
@@ -123,7 +123,7 @@ export class GameRoom {
         if (dx * dx + dy * dy < 24 * 24) {
           player.score += food.multiplier || 1;
           player.length += food.multiplier || 1;
-          player.eatEffect = { text: food.multiplier > 1 ? "×" + food.multiplier + "  +" + food.multiplier : "+1", until: now + 900 };
+          player.eatEffect = { text: food.multiplier > 1 ? "×" + food.multiplier + "  +" + food.multiplier : "+1", until: Date.now() + 900 };
           this.foods[i] = makeFood();
         }
       }
