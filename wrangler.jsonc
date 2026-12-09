@@ -1,12 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "snaker",
-  "main": "src/worker.py",
+  "main": "worker.js",
   "compatibility_date": "2026-12-09",
-  "compatibility_flags": ["python_workers"],
   "assets": {
     "directory": "./public/",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": ["/ws*"]
   },
   "durable_objects": {
     "bindings": [
