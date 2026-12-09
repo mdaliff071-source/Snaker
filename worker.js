@@ -1,0 +1,177 @@
+const WORLD_W = 2400;
+const WORLD_H = 1600;
+const FOOD_TOTAL = 110;
+const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
+const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
+
+function makeFood() {
+  return {
+    x: 30 + Math.floor(Math.random() * (WORLD_W - 60)),
+    y: 30 + Math.floor(Math.random() * (WORLD_H - 60)),
+    r: 5 + Math.floor(Math.random() * 5),
+    color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)]
+  };
+}
+
+function makePlayer(name, skin) {
+  return {
+    id: crypto.randomUUID().slice(0, 8),
+    name: (name || "Player").slice(0, 16),
+    skin: SKINS.has(skin) ? skin : "lime",
+    x: 250 + Math.random() * (WORLD_W - 500),
+    y: 250 + Math.random() * (WORLD_H - 500),
+    angle: Math.random() * Math.PI * 2,
+    speed: 155,
+    length: 12,
+    score: 0,
+    trail: []
+  };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/ws") {
+      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+        return new Response("WebSocket upgrade required", { status: 426 });
+      }
+      const id = env.GAME_ROOM.idFromName("snaker-public-room");
+      return env.GAME_ROOM.get(id).fetch(request);
+    }
+    return env.ASSETS.fetch(request);
+  }
+};
+
+export class GameRoom {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.sessions = new Map();
+    this.foods = Array.from({ length: FOOD_TOTAL }, makeFood);
+    this.lastUpdate = Date.now();
+  }
+
+  async fetch(request) {
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    server.accept();
+
+    const url = new URL(request.url);
+    const player = makePlayer(url.searchParams.get("name"), url.searchParams.get("skin"));
+    const id = player.id;
+    this.sessions.set(id, { socket: server, player });
+
+    server.addEventListener("message", event => {
+      this.handleMessage(id, event.data);
+    });
+    server.addEventListener("close", () => this.removePlayer(id));
+    server.addEventListener("error", () => this.removePlayer(id));
+
+    server.send(JSON.stringify({
+      type: "welcome",
+      id,
+      world: { w: WORLD_W, h: WORLD_H }
+    }));
+    this.broadcast();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  handleMessage(id, raw) {
+    const session = this.sessions.get(id);
+    if (!session) return;
+    try {
+      const data = JSON.parse(String(raw));
+      const nextAngle = Number(data.angle);
+      if (Number.isFinite(nextAngle)) {
+        session.player.angle = ((nextAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      }
+    } catch (_) {
+      return;
+    }
+
+    const now = Date.now();
+    const dt = Math.min(Math.max((now - this.lastUpdate) / 1000, 0), 0.12);
+    this.lastUpdate = now;
+    this.advanceWorld(dt);
+    this.broadcast();
+  }
+
+  advanceWorld(dt) {
+    const players = Array.from(this.sessions.values(), item => item.player);
+    for (const player of players) {
+      player.x = Math.max(12, Math.min(WORLD_W - 12,
+        player.x + Math.cos(player.angle) * player.speed * dt));
+      player.y = Math.max(12, Math.min(WORLD_H - 12,
+        player.y + Math.sin(player.angle) * player.speed * dt));
+
+      player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
+      player.trail.length = Math.min(player.trail.length, Math.max(20, player.length * 5));
+
+      for (let i = 0; i < this.foods.length; i++) {
+        const food = this.foods[i];
+        const dx = player.x - food.x;
+        const dy = player.y - food.y;
+        if (dx * dx + dy * dy < 24 * 24) {
+          player.score += 1;
+          player.length += 1;
+          this.foods[i] = makeFood();
+        }
+      }
+    }
+
+    for (const player of players) {
+      let hit = false;
+      for (const other of players) {
+        if (other.id === player.id || other.trail.length < 8) continue;
+        for (let i = 8; i < other.trail.length; i += 4) {
+          const dx = player.x - other.trail[i][0];
+          const dy = player.y - other.trail[i][1];
+          if (dx * dx + dy * dy < 16 * 16) {
+            hit = true;
+            break;
+          }
+        }
+        if (hit) break;
+      }
+      if (hit) {
+        player.x = 250 + Math.random() * (WORLD_W - 500);
+        player.y = 250 + Math.random() * (WORLD_H - 500);
+        player.angle = Math.random() * Math.PI * 2;
+        player.score = 0;
+        player.length = 12;
+        player.trail = [];
+      }
+    }
+  }
+
+  removePlayer(id) {
+    this.sessions.delete(id);
+    this.broadcast();
+  }
+
+  broadcast() {
+    const message = JSON.stringify({
+      type: "state",
+      players: Array.from(this.sessions.values(), ({ player }) => ({
+        id: player.id,
+        name: player.name,
+        skin: player.skin,
+        x: player.x,
+        y: player.y,
+        angle: player.angle,
+        length: player.length,
+        score: player.score,
+        trail: player.trail
+      })),
+      foods: this.foods
+    });
+    for (const [id, item] of this.sessions) {
+      try {
+        item.socket.send(message);
+      } catch (_) {
+        this.sessions.delete(id);
+      }
+    }
+  }
+}
