@@ -15,6 +15,11 @@ function makeFood() {
   };
 }
 
+function getPlayerScale(score) {
+  const milestones = [2343, 234434, 238484].filter(limit => score >= limit).length;
+  return Math.pow(1.2, milestones);
+}
+
 function makePlayer(name, skin) {
   return {
     id: crypto.randomUUID().slice(0, 8),
@@ -215,6 +220,7 @@ export class GameRoom {
         angle: player.angle,
         length: player.length,
         score: player.score,
+        scale: getPlayerScale(player.score),
         activeMultiplier: player.multiplierUntil > Date.now() ? player.activeMultiplier : 1,
         multiplierUntil: player.multiplierUntil > Date.now() ? player.multiplierUntil : 0,
         eatEffect: player.eatEffect,
