@@ -240,7 +240,12 @@
     for (const food of snapshot.foods || []) {
       ctx.fillStyle = food.color;
       ctx.beginPath(); ctx.arc(food.x, food.y, food.r, 0, Math.PI * 2); ctx.fill();
-      if (food.multiplier > 1) {
+      if (food.dropped && food.value > 1) {
+        ctx.fillStyle = "#fff3a6";
+        ctx.font = "bold 11px system-ui";
+        ctx.textAlign = "center";
+        ctx.fillText("+" + food.value, food.x, food.y - food.r - 7);
+      } else if (food.multiplier > 1) {
         ctx.fillStyle = "#fff3a6";
         ctx.font = "bold 12px system-ui";
         ctx.textAlign = "center";
@@ -251,8 +256,6 @@
     for (const player of snapshot.players || []) {
       const color = colors[player.skin] || colors.lime;
       if (player.trail && player.trail.length > 1) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 22;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         ctx.beginPath();
@@ -260,7 +263,30 @@
           if (index === 0) ctx.moveTo(point[0], point[1]);
           else ctx.lineTo(point[0], point[1]);
         });
+        // Soft shadow follows the full accumulated body length.
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.22;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = Math.min(32, 8 + Math.sqrt(player.length || 1) * 1.5);
+        ctx.lineWidth = 31 + Math.min(18, Math.sqrt(player.length || 1));
         ctx.stroke();
+        ctx.restore();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 22;
+        ctx.stroke();
+        // A soft pool of shadow at the tail makes long bodies easier to see.
+        const tail = player.trail[player.trail.length - 1];
+        if (tail) {
+          const radius = Math.min(68, 17 + Math.sqrt(player.length || 1) * 2);
+          const glow = ctx.createRadialGradient(tail[0], tail[1], 2, tail[0], tail[1], radius);
+          glow.addColorStop(0, color + "55");
+          glow.addColorStop(1, color + "00");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(tail[0], tail[1], radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.fillStyle = color;
       ctx.beginPath(); ctx.arc(player.x, player.y, 12, 0, Math.PI * 2); ctx.fill();
