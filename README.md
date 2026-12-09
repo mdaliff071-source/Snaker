@@ -1,6 +1,6 @@
 # Snaker Online
 
-Snaker is an early online multiplayer snake-game project. The server is written in **Python 3** for Cloudflare Workers. The browser interface uses HTML, CSS and JavaScript because web browsers need those files to draw the menu and game controls.
+Snaker is an early online multiplayer snake-game project. The server is written in **Python 3** for Cloudflare Workers. The browser interface uses HTML, CSS and JavaScript because browsers need those files to display the menu and game.
 
 ## Project structure
 
@@ -13,19 +13,29 @@ Snaker is an early online multiplayer snake-game project. The server is written 
 
 There is no `worker.js`: the Worker entrypoint is Python at `src/worker.py`.
 
-## Run locally
+## Cloudflare Workers Builds settings
 
-You need Python 3.13+, Node.js, and uv installed.
+The previous failed build used `npx wrangler deploy`. Do not use that command for this Python Worker.
 
-1. From this repository folder, run `uv sync`.
-2. Start the local Worker with `uv run pywrangler dev`.
-3. Open the local URL printed by Wrangler (normally `http://localhost:8787`).
+In the Cloudflare build configuration set:
 
-## Deploy
+- Build command: `uv sync`
+- Deploy command: `uv run pywrangler deploy`
+- Root directory: repository root (leave blank if the repo itself is the root).
 
-Run `uv run pywrangler deploy` and follow the Cloudflare login prompts. The first deployment creates the SQLite-backed Durable Object namespace using the migration in `wrangler.jsonc`.
+The `workers-py>=1.9` development dependency is required by the Python Workers runtime SDK.
 
-If this repository is connected to Cloudflare Workers Builds, pushing to the configured branch can trigger deployment automatically. Otherwise, deploy from a local terminal using the command above.
+## Local development
+
+You need Python 3.13+, Node.js, and uv.
+
+1. Run `uv sync`.
+2. Run `uv run pywrangler dev`.
+3. Open the local URL printed by Wrangler, normally `http://localhost:8787`.
+
+## Deploy manually
+
+Run `uv run pywrangler deploy` and follow Cloudflare's login prompts. The migration in `wrangler.jsonc` creates the SQLite-backed Durable Object class on first deployment.
 
 ## Gameplay
 
