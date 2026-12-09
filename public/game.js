@@ -255,6 +255,7 @@
 
     for (const player of snapshot.players || []) {
       const color = colors[player.skin] || colors.lime;
+      const bodyScale = Number.isFinite(player.scale) ? Math.max(1, Math.min(3, player.scale)) : 1;
       if (player.trail && player.trail.length > 1) {
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
@@ -269,16 +270,16 @@
         ctx.globalAlpha = 0.22;
         ctx.shadowColor = color;
         ctx.shadowBlur = Math.min(32, 8 + Math.sqrt(player.length || 1) * 1.5);
-        ctx.lineWidth = 31 + Math.min(18, Math.sqrt(player.length || 1));
+        ctx.lineWidth = (31 + Math.min(18, Math.sqrt(player.length || 1))) * bodyScale;
         ctx.stroke();
         ctx.restore();
         ctx.strokeStyle = color;
-        ctx.lineWidth = 22;
+        ctx.lineWidth = 22 * bodyScale;
         ctx.stroke();
         // A soft pool of shadow at the tail makes long bodies easier to see.
         const tail = player.trail[player.trail.length - 1];
         if (tail) {
-          const radius = Math.min(68, 17 + Math.sqrt(player.length || 1) * 2);
+          const radius = Math.min(68, 17 + Math.sqrt(player.length || 1) * 2) * bodyScale;
           const glow = ctx.createRadialGradient(tail[0], tail[1], 2, tail[0], tail[1], radius);
           glow.addColorStop(0, color + "55");
           glow.addColorStop(1, color + "00");
@@ -289,11 +290,11 @@
         }
       }
       ctx.fillStyle = color;
-      ctx.beginPath(); ctx.arc(player.x, player.y, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(player.x, player.y, 12 * bodyScale, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#142033";
       ctx.beginPath();
-      ctx.arc(player.x + Math.cos(player.angle) * 5 - 2,
-        player.y + Math.sin(player.angle) * 5 - 2, 2.5, 0, Math.PI * 2);
+      ctx.arc(player.x + Math.cos(player.angle) * 5 * bodyScale - 2 * bodyScale,
+        player.y + Math.sin(player.angle) * 5 * bodyScale - 2 * bodyScale, 2.5 * bodyScale, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#fff";
       ctx.font = "18px system-ui";
