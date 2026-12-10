@@ -139,8 +139,7 @@
   }
 
   function updateHud() {
-    const renderPlayers = getInterpolatedPlayers(now);
-    const me = renderPlayers.find(player => player.id === myId);
+    const me = snapshot.players.find(player => player.id === myId);
     if (me) {
       scoreBox.textContent = String(me.score);
       const remaining = Math.max(0, (me.multiplierUntil || 0) - Date.now());
