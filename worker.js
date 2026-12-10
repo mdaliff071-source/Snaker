@@ -137,7 +137,7 @@ export class GameRoom {
       const offsetX = nextX - WORLD_CX;
       const offsetY = nextY - WORLD_CY;
       const distanceFromCenter = Math.hypot(offsetX, offsetY);
-      const safeRadius = WORLD_RADIUS - 24 * getPlayerScale(player.score);
+      const safeRadius = Math.max(0, WORLD_RADIUS - 12 * getPlayerScale(player.score));
       if (distanceFromCenter > safeRadius) {
         const ratio = safeRadius / distanceFromCenter;
         nextX = WORLD_CX + offsetX * ratio;
