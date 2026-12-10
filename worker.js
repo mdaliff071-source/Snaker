@@ -1,26 +1,31 @@
-const WORLD_W = 12000;
-const WORLD_H = 12000;
+const WORLD_W = 3600;
+const WORLD_H = 3600;
 const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
-const WORLD_RADIUS = 6000;
+const WORLD_RADIUS = 1800;
 const MAX_SCORE = 2147483648;
-const MAX_TRAIL_POINTS = 600;
-const FOOD_TOTAL = 110;
+const MAX_TRAIL_POINTS = 240;
+const FOOD_TOTAL = 100;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
 
-function makeFood() {
+function makeFood(anchorX = WORLD_CX, anchorY = WORLD_CY) {
   const angle = Math.random() * Math.PI * 2;
-  const distance = Math.sqrt(Math.random()) * (WORLD_RADIUS - 30);
+  const distance = Math.sqrt(Math.random()) * 360;
   return {
-    x: WORLD_CX + Math.cos(angle) * distance,
-    y: WORLD_CY + Math.sin(angle) * distance,
+    x: Math.max(WORLD_CX - WORLD_RADIUS + 20, Math.min(WORLD_CX + WORLD_RADIUS - 20, anchorX + Math.cos(angle) * distance)),
+    y: Math.max(WORLD_CY - WORLD_RADIUS + 20, Math.min(WORLD_CY + WORLD_RADIUS - 20, anchorY + Math.sin(angle) * distance)),
     r: 5 + Math.floor(Math.random() * 5),
     color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)],
     value: 1,
-    multiplier: (() => { const roll = Math.random(); return roll < 0.025 ? 10 : roll < 0.09 ? 5 : roll < 0.24 ? 2 : 1; })(),
+    multiplier: (() => { const roll = Math.random(); return roll < 0.04 ? 10 : roll < 0.13 ? 5 : roll < 0.31 ? 2 : 1; })(),
     expiresAt: Date.now() + 5 * 60 * 1000
   };
+}
+
+function playersForFoodAnchor(sessions) {
+  const first = sessions.values().next().value?.player;
+  return first ? { x: first.x, y: first.y } : { x: WORLD_CX, y: WORLD_CY };
 }
 
 function getPlayerScale(score) {
@@ -119,7 +124,7 @@ export class GameRoom {
     this.lastUpdate = now;
     try {
       this.advanceWorld(dt);
-      if (now - this.lastBroadcast >= 80) {
+      if (now - this.lastBroadcast >= 120) {
         this.lastBroadcast = now;
         this.broadcast();
       }
@@ -132,7 +137,10 @@ export class GameRoom {
   advanceWorld(dt) {
     const now = Date.now();
     this.foods = this.foods.filter(food => food.expiresAt > now);
-    while (this.foods.length < FOOD_TOTAL) this.foods.push(makeFood());
+    while (this.foods.length < FOOD_TOTAL) {
+      const anchor = playersForFoodAnchor(this.sessions);
+      this.foods.push(makeFood(anchor.x, anchor.y));
+    }
     const players = Array.from(this.sessions.values(), item => item.player);
     for (const player of players) {
       let turn = ((player.targetAngle - player.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -155,10 +163,10 @@ export class GameRoom {
       player.y = nextY;
       player.score = Math.max(0, Math.min(MAX_SCORE, Math.floor(Number(player.score) || 0)));
       const lastPoint = player.trail[0];
-      if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= 64) {
+      if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= 144) {
         player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
       }
-      const wantedTrailPoints = Math.min(MAX_TRAIL_POINTS, 12 + player.length * 2);
+      const wantedTrailPoints = Math.min(MAX_TRAIL_POINTS, 12 + player.length);
       player.trail.length = Math.min(player.trail.length, wantedTrailPoints);
 
       for (let i = 0; i < this.foods.length; i++) {
@@ -184,7 +192,7 @@ export class GameRoom {
           // Each food adds one body segment, not its full score value.
           player.length += 1;
           player.eatEffect = { text: points > 1 ? "+" + points : "+1", until: eatenAt + 900 };
-          this.foods[i] = makeFood();
+          this.foods[i] = makeFood(player.x, player.y);
         }
       }
     }
