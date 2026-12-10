@@ -355,25 +355,49 @@
       const isBoosting = player.boosting || (player.id === myId && boosting);
       const boostPulse = isBoosting ? (0.35 + 0.65 * Math.abs(Math.sin(Date.now() / 42))) : 1;
       const bodyScale = Number.isFinite(player.scale) ? Math.max(1, player.scale) : 1;
-      if (player.trail && player.trail.length > 1 && wormSegment.complete) {
-        // Use a small PNG stamp every four points instead of many per-point canvas effects.
+      if (player.trail && player.trail.length > 1) {
         const points = player.trail;
-        const step = 4;
-        const stampLength = 46 * bodyScale;
-        const stampWidth = 31 * bodyScale;
+        // Continuous rounded underbody prevents visible gaps between textured PNG stamps.
         ctx.save();
-        for (let i = points.length - 2; i >= 1; i -= step) {
+        ctx.beginPath();
+        ctx.moveTo(points[points.length - 1][0], points[points.length - 1][1]);
+        for (let i = points.length - 2; i >= 0; i--) {
           const p = points[i];
-          const before = points[Math.min(points.length - 1, i + 2)];
-          const after = points[Math.max(0, i - 2)];
-          const dx = after[0] - before[0];
-          const dy = after[1] - before[1];
-          const tangent = Math.atan2(dy, dx);
-          ctx.save();
-          ctx.translate(p[0], p[1]);
-          ctx.rotate(tangent);
-          ctx.drawImage(wormSegment, -stampLength / 2, -stampWidth / 2, stampLength, stampWidth);
-          ctx.restore();
+          const next = points[Math.max(0, i - 1)];
+          const mx = (p[0] + next[0]) * 0.5;
+          const my = (p[1] + next[1]) * 0.5;
+          ctx.quadraticCurveTo(p[0], p[1], mx, my);
+        }
+        const bodyWidth = 23 * bodyScale;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = bodyWidth + 5 * bodyScale;
+        ctx.strokeStyle = "#075d70";
+        ctx.stroke();
+        const bodyGradient = ctx.createLinearGradient(0, -bodyWidth / 2, 0, bodyWidth / 2);
+        bodyGradient.addColorStop(0, "#baffff");
+        bodyGradient.addColorStop(0.28, "#35e4ef");
+        bodyGradient.addColorStop(0.72, "#0db7ca");
+        bodyGradient.addColorStop(1, "#087d91");
+        ctx.lineWidth = bodyWidth;
+        ctx.strokeStyle = bodyGradient;
+        ctx.stroke();
+        // Overlapping PNG texture stamps add color detail without a segmented/pakora silhouette.
+        if (wormSegment.complete && wormSegment.naturalWidth) {
+          const step = 2;
+          const stampLength = 54 * bodyScale;
+          const stampWidth = 28 * bodyScale;
+          for (let i = points.length - 2; i >= 1; i -= step) {
+            const p = points[i];
+            const before = points[Math.min(points.length - 1, i + 2)];
+            const after = points[Math.max(0, i - 2)];
+            const tangent = Math.atan2(after[1] - before[1], after[0] - before[0]);
+            ctx.save();
+            ctx.translate(p[0], p[1]);
+            ctx.rotate(tangent);
+            ctx.drawImage(wormSegment, -stampLength / 2, -stampWidth / 2, stampLength, stampWidth);
+            ctx.restore();
+          }
         }
         ctx.restore();
       }
