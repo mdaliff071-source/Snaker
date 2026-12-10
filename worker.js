@@ -34,6 +34,17 @@ function getPlayerScale(score) {
   return 1 + 21 * Math.pow(progress, 0.45);
 }
 
+function distanceToSegmentSquared(px, py, ax, ay, bx, by) {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const lengthSquared = abx * abx + aby * aby;
+  if (lengthSquared === 0) return (px - ax) ** 2 + (py - ay) ** 2;
+  const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lengthSquared));
+  const closestX = ax + abx * t;
+  const closestY = ay + aby * t;
+  return (px - closestX) ** 2 + (py - closestY) ** 2;
+}
+
 function makePlayer(name, skin) {
   return {
     id: crypto.randomUUID().slice(0, 8),
@@ -75,6 +86,7 @@ export class GameRoom {
     this.env = env;
     this.sessions = new Map();
     this.foods = Array.from({ length: FOOD_TOTAL }, makeFood);
+    this.deathEffects = [];
     this.lastUpdate = Date.now();
     this.lastBroadcast = 0;
   }
@@ -200,53 +212,85 @@ export class GameRoom {
       }
     }
 
+    // Keep short-lived death bursts so every client can render the same snake-pop animation.
+    this.deathEffects = this.deathEffects.filter(effect => effect.until > now);
+    const deadPlayers = new Set();
     for (const player of players) {
-      let hit = false;
+      const ownScale = getPlayerScale(player.score);
       for (const other of players) {
-        if (other.id === player.id || other.trail.length < 8) continue;
-        for (let i = 8; i < other.trail.length; i += 4) {
-          const dx = player.x - other.trail[i][0];
-          const dy = player.y - other.trail[i][1];
-          if (dx * dx + dy * dy < 16 * 16) {
-            hit = true;
+        if (other.id === player.id) continue;
+        const otherScale = getPlayerScale(other.score);
+        // Head-to-head collision.
+        const headRadius = 17 * (ownScale + otherScale);
+        if ((player.x - other.x) ** 2 + (player.y - other.y) ** 2 < headRadius * headRadius) {
+          deadPlayers.add(player.id);
+          break;
+        }
+        // Test every trail segment, from immediately behind the head all the way to the tail.
+        // Segment distance prevents gaps even when large snakes have widely spaced trail points.
+        const trail = other.trail || [];
+        const bodyRadius = 15 * ownScale + 11.5 * otherScale;
+        const bodyRadiusSquared = bodyRadius * bodyRadius;
+        for (let i = 0; i < trail.length - 1; i++) {
+          const a = trail[i];
+          const b = trail[i + 1];
+          if (distanceToSegmentSquared(player.x, player.y, a[0], a[1], b[0], b[1]) < bodyRadiusSquared) {
+            deadPlayers.add(player.id);
             break;
           }
         }
-        if (hit) break;
+        if (deadPlayers.has(player.id)) break;
       }
-      if (hit) {
-        // Turn the dead snake's score into collectible food; total dropped value equals its score.
-        const totalValue = Math.max(0, Math.floor(player.score));
-        const dropCount = Math.min(60, totalValue);
-        if (dropCount > 0) {
-          const baseValue = Math.floor(totalValue / dropCount);
-          let remainder = totalValue % dropCount;
-          for (let i = 0; i < dropCount; i++) {
-            const value = baseValue + (remainder-- > 0 ? 1 : 0);
-            const angle = Math.random() * Math.PI * 2;
-            const distance = 18 + Math.random() * 85;
-            this.foods.push({
-              x: Math.max(WORLD_CX - WORLD_RADIUS + 12, Math.min(WORLD_CX + WORLD_RADIUS - 12, player.x + Math.cos(angle) * distance)),
-              y: Math.max(WORLD_CY - WORLD_RADIUS + 12, Math.min(WORLD_CY + WORLD_RADIUS - 12, player.y + Math.sin(angle) * distance)),
-              r: Math.min(15, 5 + Math.sqrt(value) * 1.5),
-              color: "#ffd45a",
-              value,
-              multiplier: 1,
-              dropped: true,
-              expiresAt: Date.now() + 5 * 60 * 1000
-            });
-          }
+    }
+
+    for (const player of players) {
+      if (!deadPlayers.has(player.id)) continue;
+      const deathAt = Date.now();
+      const deathTrail = (player.trail || []).map(point => [point[0], point[1]]);
+      deathTrail.unshift([player.x, player.y]);
+      this.deathEffects.push({
+        id: crypto.randomUUID().slice(0, 8),
+        x: player.x,
+        y: player.y,
+        skin: player.skin,
+        scale: getPlayerScale(player.score),
+        trail: deathTrail,
+        createdAt: deathAt,
+        until: deathAt + 950
+      });
+
+      // Turn the dead snake's score into collectible food; total dropped value equals its score.
+      const totalValue = Math.max(0, Math.floor(player.score));
+      const dropCount = Math.min(60, totalValue);
+      if (dropCount > 0) {
+        const baseValue = Math.floor(totalValue / dropCount);
+        let remainder = totalValue % dropCount;
+        for (let i = 0; i < dropCount; i++) {
+          const value = baseValue + (remainder-- > 0 ? 1 : 0);
+          const angle = Math.random() * Math.PI * 2;
+          const distance = 18 + Math.random() * 85;
+          this.foods.push({
+            x: Math.max(WORLD_CX - WORLD_RADIUS + 12, Math.min(WORLD_CX + WORLD_RADIUS - 12, player.x + Math.cos(angle) * distance)),
+            y: Math.max(WORLD_CY - WORLD_RADIUS + 12, Math.min(WORLD_CY + WORLD_RADIUS - 12, player.y + Math.sin(angle) * distance)),
+            r: Math.min(15, 5 + Math.sqrt(value) * 1.5),
+            color: "#ffd45a",
+            value,
+            multiplier: 1,
+            dropped: true,
+            expiresAt: Date.now() + 5 * 60 * 1000
+          });
         }
-        player.x = WORLD_CX + (Math.random() - 0.5) * 900;
-        player.y = WORLD_CY + (Math.random() - 0.5) * 900;
-        player.angle = Math.random() * Math.PI * 2;
-        player.targetAngle = player.angle;
-        player.score = 0;
-        player.activeMultiplier = 1;
-        player.multiplierUntil = 0;
-        player.length = 12;
-        player.trail = [];
       }
+      player.x = WORLD_CX + (Math.random() - 0.5) * 900;
+      player.y = WORLD_CY + (Math.random() - 0.5) * 900;
+      player.angle = Math.random() * Math.PI * 2;
+      player.targetAngle = player.angle;
+      player.score = 0;
+      player.activeMultiplier = 1;
+      player.multiplierUntil = 0;
+      player.length = 12;
+      player.trail = [];
+      player.boosting = false;
     }
   }
 
@@ -274,7 +318,8 @@ export class GameRoom {
         eatEffect: player.eatEffect,
         trail: player.trail
       })),
-      foods: this.foods
+      foods: this.foods,
+      deathEffects: this.deathEffects
     });
     for (const [id, item] of this.sessions) {
       try {
