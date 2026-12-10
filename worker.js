@@ -3,8 +3,8 @@ const WORLD_H = 3600;
 const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
 const WORLD_RADIUS = 1800;
-const MAX_SCORE = 2147483648;
-const MAX_TRAIL_POINTS = 140;
+const MAX_SCORE = 1000000000000;
+const MAX_TRAIL_POINTS = 180;
 const FOOD_TOTAL = 70;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
@@ -190,7 +190,7 @@ export class GameRoom {
           const points = Math.min(wantedPoints, Math.max(0, MAX_SCORE - player.score));
           player.score = Math.min(MAX_SCORE, player.score + points);
           // Each food adds one body segment, not its full score value.
-          player.length += 1;
+          player.length += 2;
           player.eatEffect = { text: points > 1 ? "+" + points : "+1", until: eatenAt + 900 };
           this.foods[i] = makeFood(player.x, player.y);
         }
