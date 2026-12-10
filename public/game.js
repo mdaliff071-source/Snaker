@@ -11,6 +11,7 @@
   const steer = document.getElementById("steer");
   const boostButton = document.getElementById("boost");
   let boosting = false;
+  let boostPointerId = null;
   const knob = steer.querySelector("span");
   const colors = {
     lime:"#9be34d", cyan:"#52d9ef", violet:"#a78bfa",
@@ -199,11 +200,29 @@
     boostButton.classList.toggle("active", boosting);
     if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ angle, boost: boosting }));
   }
-  boostButton.addEventListener("pointerdown", event => { event.preventDefault(); boostButton.setPointerCapture(event.pointerId); setBoost(true); });
-  boostButton.addEventListener("pointerup", () => setBoost(false));
-  boostButton.addEventListener("pointercancel", () => setBoost(false));
-  boostButton.addEventListener("lostpointercapture", () => setBoost(false));
-  window.addEventListener("blur", () => setBoost(false));
+  boostButton.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    boostPointerId = event.pointerId;
+    setBoost(true);
+  });
+  window.addEventListener("pointerup", event => {
+    if (boostPointerId === event.pointerId) {
+      boostPointerId = null;
+      setBoost(false);
+    }
+  });
+  window.addEventListener("pointercancel", event => {
+    if (boostPointerId === event.pointerId) {
+      boostPointerId = null;
+      setBoost(false);
+    }
+  });
+  boostButton.addEventListener("contextmenu", event => event.preventDefault());
+  window.addEventListener("blur", () => {
+    boostPointerId = null;
+    setBoost(false);
+  });
 
   function releaseSteer(event) {
     if (event.pointerId !== pointerId) return;
@@ -268,7 +287,8 @@
 
     for (const player of snapshot.players || []) {
       const color = colors[player.skin] || colors.lime;
-      const boostPulse = player.boosting ? (0.55 + 0.45 * Math.sin(Date.now() / 55)) : 1;
+      const isBoosting = player.boosting || (player.id === myId && boosting);
+      const boostPulse = isBoosting ? (0.35 + 0.65 * Math.abs(Math.sin(Date.now() / 42))) : 1;
       const bodyScale = Number.isFinite(player.scale) ? Math.max(1, Math.min(3, player.scale)) : 1;
       if (player.trail && player.trail.length > 1) {
         ctx.lineCap = "round";
@@ -281,14 +301,14 @@
         // Soft shadow follows the full accumulated body length.
         ctx.save();
         ctx.strokeStyle = color;
-        ctx.globalAlpha = player.boosting ? 0.34 + 0.2 * boostPulse : 0.22;
+        ctx.globalAlpha = isBoosting ? 0.42 + 0.32 * boostPulse : 0.22;
         ctx.shadowColor = color;
-        ctx.shadowBlur = Math.min(48, 8 + Math.sqrt(player.length || 1) * 1.5) * (player.boosting ? 1.8 + boostPulse : 1);
+        ctx.shadowBlur = Math.min(48, 8 + Math.sqrt(player.length || 1) * 1.5) * (isBoosting ? 2.8 + boostPulse * 2 : 1);
         ctx.lineWidth = (31 + Math.min(18, Math.sqrt(player.length || 1))) * bodyScale;
         ctx.stroke();
         ctx.restore();
         ctx.strokeStyle = color;
-        ctx.lineWidth = (player.boosting ? 25 + boostPulse * 3 : 22) * bodyScale;
+        ctx.lineWidth = (isBoosting ? 27 + boostPulse * 5 : 22) * bodyScale;
         ctx.stroke();
         // A soft pool of shadow at the tail makes long bodies easier to see.
         const tail = player.trail[player.trail.length - 1];
@@ -303,13 +323,25 @@
           ctx.fill();
         }
       }
-      if (player.boosting) {
+      if (isBoosting) {
         ctx.save();
         ctx.globalAlpha = 0.22 + boostPulse * 0.18;
         ctx.fillStyle = color;
         ctx.shadowColor = color;
-        ctx.shadowBlur = 34 + boostPulse * 24;
-        ctx.beginPath(); ctx.arc(player.x, player.y, 25 * bodyScale, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 48 + boostPulse * 42;
+        ctx.beginPath(); ctx.arc(player.x, player.y, (29 + boostPulse * 8) * bodyScale, 0, Math.PI * 2); ctx.fill();
+        // Flickering speed streaks behind the moving snake.
+        for (let spark = 0; spark < 7; spark++) {
+          const phase = Date.now() / 75 + spark * 1.7;
+          const back = 22 + spark * 8 + Math.abs(Math.sin(phase)) * 13;
+          const side = Math.sin(phase * 1.3) * (8 + spark * 2);
+          const sx = player.x - Math.cos(player.angle) * back - Math.sin(player.angle) * side;
+          const sy = player.y - Math.sin(player.angle) * back + Math.cos(player.angle) * side;
+          ctx.globalAlpha = 0.35 + 0.6 * Math.abs(Math.sin(phase));
+          ctx.beginPath();
+          ctx.arc(sx, sy, (2 + (spark % 3)) * bodyScale, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
       ctx.fillStyle = color;
