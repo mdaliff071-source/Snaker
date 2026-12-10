@@ -92,14 +92,17 @@ export class GameRoom {
   }
 
   async fetch(request) {
-    const requestUrl = new URL(request.url);
+    const url = new URL(request.url);
+    const player = makePlayer(
+      url.searchParams.get("name"),
+      url.searchParams.get("skin")
+    );
+    const id = player.id;
+
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     server.accept();
-
-    const url = new URL(request.url);
-    const id = player.id;
     this.sessions.set(id, { socket: server, player });
 
     server.addEventListener("message", event => {
