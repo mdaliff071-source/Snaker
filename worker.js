@@ -159,7 +159,7 @@ export class GameRoom {
         }
       }
     }
-    const player = makePlayer(account?.name || url.searchParams.get("name"), account?.skin || url.searchParams.get("skin"));
+    const player = makePlayer(url.searchParams.get("name") || account?.name, url.searchParams.get("skin") || account?.skin);
     if (accountSub && account) {
       player.accountSub = accountSub;
       player.bestScore = Math.max(account.bestScore || 0, player.score);
