@@ -354,26 +354,57 @@
       const boostPulse = isBoosting ? (0.35 + 0.65 * Math.abs(Math.sin(Date.now() / 42))) : 1;
       const bodyScale = Number.isFinite(player.scale) ? Math.max(1, player.scale) : 1;
       if (player.trail && player.trail.length > 1) {
-        // Pixel-art worm: build the body from many square color tiles.
-        const tile = 22 * bodyScale;
-        const half = tile / 2;
+        // Smooth glossy worm body with bright red ring stripes.
+        const points = player.trail;
+        const bodyWidth = 27 * bodyScale;
         ctx.save();
-        player.trail.forEach((point, index) => {
-          const x = point[0] - half;
-          const y = point[1] - half;
-          const fade = 0.72 + 0.28 * (index / Math.max(1, player.trail.length - 1));
-          ctx.globalAlpha = fade;
-          ctx.fillStyle = color;
-          ctx.fillRect(x, y, tile, tile);
-          ctx.globalAlpha = fade * 0.72;
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(x + tile * 0.18, y + tile * 0.16, tile * 0.22, tile * 0.18);
-          ctx.fillRect(x + tile * 0.58, y + tile * 0.48, tile * 0.16, tile * 0.16);
-          ctx.globalAlpha = fade * 0.42;
-          ctx.fillStyle = "#102030";
-          ctx.fillRect(x + tile * 0.68, y + tile * 0.12, tile * 0.2, tile * 0.2);
-          ctx.fillRect(x + tile * 0.18, y + tile * 0.68, tile * 0.18, tile * 0.18);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        points.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(point[0], point[1]);
+          else ctx.lineTo(point[0], point[1]);
         });
+        ctx.strokeStyle = "#153b43";
+        ctx.lineWidth = bodyWidth + 7 * bodyScale;
+        ctx.shadowColor = "#39d8e8";
+        ctx.shadowBlur = 12 * bodyScale;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "#12aebf";
+        ctx.lineWidth = bodyWidth;
+        ctx.stroke();
+        const cyan = ctx.createLinearGradient(camX - 40, camY - 80, camX + 45, camY + 80);
+        cyan.addColorStop(0, "#a2ffff");
+        cyan.addColorStop(0.22, "#27d9e8");
+        cyan.addColorStop(0.58, "#08aabd");
+        cyan.addColorStop(1, "#087487");
+        ctx.strokeStyle = cyan;
+        ctx.lineWidth = bodyWidth - 2 * bodyScale;
+        ctx.stroke();
+        ctx.shadowColor = "#ff655f";
+        ctx.shadowBlur = 4 * bodyScale;
+        ctx.strokeStyle = "#f04449";
+        ctx.lineWidth = 10 * bodyScale;
+        for (let i = 3; i < points.length - 2; i += 5) {
+          const before = points[i - 2], after = points[i + 2];
+          const dx = after[0] - before[0], dy = after[1] - before[1];
+          const length = Math.hypot(dx, dy) || 1;
+          const nx = -dy / length, ny = dx / length;
+          ctx.beginPath();
+          ctx.moveTo(points[i][0] - nx * bodyWidth * 0.48, points[i][1] - ny * bodyWidth * 0.48);
+          ctx.lineTo(points[i][0] + nx * bodyWidth * 0.48, points[i][1] + ny * bodyWidth * 0.48);
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        points.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(point[0] - 3 * bodyScale, point[1] - 5 * bodyScale);
+          else ctx.lineTo(point[0] - 3 * bodyScale, point[1] - 5 * bodyScale);
+        });
+        ctx.strokeStyle = "rgba(210,255,255,0.52)";
+        ctx.lineWidth = 3 * bodyScale;
+        ctx.stroke();
         ctx.restore();
       }
       if (isBoosting) {
@@ -397,13 +428,50 @@
         }
         ctx.restore();
       }
-      ctx.fillStyle = color;
-      ctx.beginPath(); ctx.arc(player.x, player.y, 12 * bodyScale, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#142033";
+      // Rounded, shiny cartoon head with two large expressive eyes.
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.angle);
+      const headGradient = ctx.createRadialGradient(-5 * bodyScale, -9 * bodyScale, 2 * bodyScale, 0, 0, 23 * bodyScale);
+      headGradient.addColorStop(0, "#baffff");
+      headGradient.addColorStop(0.28, "#35e4ef");
+      headGradient.addColorStop(0.72, "#0db7ca");
+      headGradient.addColorStop(1, "#087d91");
+      ctx.shadowColor = "#52eaff";
+      ctx.shadowBlur = 13 * bodyScale;
+      ctx.fillStyle = "#075d70";
       ctx.beginPath();
-      ctx.arc(player.x + Math.cos(player.angle) * 5 * bodyScale - 2 * bodyScale,
-        player.y + Math.sin(player.angle) * 5 * bodyScale - 2 * bodyScale, 2.5 * bodyScale, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 18 * bodyScale, 21 * bodyScale, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = headGradient;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 16 * bodyScale, 19 * bodyScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const eyeY of [-6, 6]) {
+        ctx.fillStyle = "#102b35";
+        ctx.beginPath();
+        ctx.ellipse(6 * bodyScale, eyeY * bodyScale, 6.2 * bodyScale, 7.4 * bodyScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(6.4 * bodyScale, (eyeY - 0.3) * bodyScale, 5.1 * bodyScale, 6.2 * bodyScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#10202a";
+        ctx.beginPath();
+        ctx.arc(8 * bodyScale, (eyeY + 0.2) * bodyScale, 2.7 * bodyScale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(8.8 * bodyScale, (eyeY - 1.1) * bodyScale, 1.1 * bodyScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = "rgba(0,70,85,0.65)";
+      ctx.lineWidth = 1.4 * bodyScale;
+      ctx.beginPath();
+      ctx.arc(13 * bodyScale, 0, 3.2 * bodyScale, 0.35, 1.05);
+      ctx.stroke();
+      ctx.restore();
       ctx.fillStyle = "#fff";
       ctx.font = "18px system-ui";
       ctx.textAlign = "center";
