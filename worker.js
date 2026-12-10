@@ -120,6 +120,13 @@ export class GameRoom {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  removePlayer(id) {
+    const session = this.sessions.get(id);
+    if (!session) return;
+    this.sessions.delete(id);
+    this.broadcast();
+  }
+
   handleMessage(id, raw) {
     const session = this.sessions.get(id);
     if (!session) return;
