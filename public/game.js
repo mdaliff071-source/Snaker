@@ -7,7 +7,9 @@
   const accountStatus = document.getElementById("accountStatus");
   let authTicket = null;
   let signedInAccount = null;
-  let googleButtonReady = false;
+  let firebaseAuth = null;
+  let lastFirebaseUid = null;
+  let firebaseSignInBusy = false;
   const gameStatus = document.getElementById("gameStatus");
   const scoreBox = document.getElementById("score");
   const multiplierTimer = document.getElementById("multiplierTimer");
@@ -60,47 +62,73 @@
 
   document.getElementById("play").addEventListener("click", connect);
 
-  async function handleGoogleCredential(response) {
-    accountStatus.textContent = "Verifying Google account...";
+  async function completeFirebaseSignIn(user) {
+    if (!user || (lastFirebaseUid === user.uid && authTicket)) return;
+    lastFirebaseUid = user.uid;
+    accountStatus.textContent = "Checking your Firebase account...";
     try {
-      const result = await fetch("/api/auth/google", {
+      const idToken = await user.getIdToken();
+      const result = await fetch("/api/auth/firebase", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ credential: response.credential })
+        body: JSON.stringify({ idToken })
       });
       const data = await result.json();
-      if (!result.ok || !data.ticket) throw new Error(data.error || "Google sign-in failed");
+      if (!result.ok || !data.ticket) throw new Error(data.error || "Firebase sign-in failed");
       authTicket = data.ticket;
       signedInAccount = data.account;
       document.getElementById("playerName").value = data.account.name || "Player";
       document.getElementById("skin").value = data.account.skin || "lime";
-      accountStatus.textContent = "Signed in as " + (data.account.name || "Google player") +
-        " · Best score: " + (data.account.bestScore || 0) + " · Progress saves to this account.";
+      accountStatus.textContent = "Signed in · Best score: " + (data.account.bestScore || 0) +
+        " · Name, skin and best score save to Firebase-linked profile.";
     } catch (error) {
-      accountStatus.textContent = error.message || "Google sign-in failed. Try again.";
+      lastFirebaseUid = null;
+      accountStatus.textContent = error.message || "Sign-in failed. Please try again.";
     }
   }
 
-  function initializeGoogleButton() {
-    if (googleButtonReady) return;
-    const clientId = window.SNAKER_GOOGLE_CLIENT_ID;
-    if (!clientId) {
-      accountStatus.textContent = "Google sign-in setup is not finished yet. Add GOOGLE_CLIENT_ID in Cloudflare Worker variables.";
-      return;
+  const firebaseButton = document.getElementById("firebaseSignIn");
+  if (window.firebase && window.SNAKER_FIREBASE_CONFIG &&
+      window.SNAKER_FIREBASE_CONFIG.apiKey && window.SNAKER_FIREBASE_CONFIG.projectId) {
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(window.SNAKER_FIREBASE_CONFIG);
+      firebaseAuth = firebase.auth();
+      const googleProvider = new firebase.auth.GoogleAuthProvider();
+      googleProvider.setCustomParameters({ prompt: "select_account" });
+
+      firebaseButton.addEventListener("click", async () => {
+        if (firebaseSignInBusy) return;
+        firebaseSignInBusy = true;
+        accountStatus.textContent = "Opening Google sign-in...";
+        try {
+          await firebaseAuth.signInWithRedirect(googleProvider);
+        } catch (error) {
+          firebaseSignInBusy = false;
+          accountStatus.textContent = error.message || "Could not open Google sign-in.";
+        }
+      });
+
+      firebaseAuth.getRedirectResult().catch(error => {
+        accountStatus.textContent = error.message || "Google sign-in did not finish.";
+      });
+      firebaseAuth.onAuthStateChanged(user => {
+        if (user) {
+          firebaseSignInBusy = false;
+          completeFirebaseSignIn(user);
+        } else {
+          authTicket = null;
+          signedInAccount = null;
+          lastFirebaseUid = null;
+        }
+      });
+    } catch (error) {
+      accountStatus.textContent = "Firebase setup error. Check your Firebase web app settings.";
     }
-    if (!window.google || !window.google.accounts || !window.google.accounts.id) return;
-    googleButtonReady = true;
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      callback: handleGoogleCredential,
-      auto_select: false
-    });
-    window.google.accounts.id.renderButton(document.getElementById("googleSignIn"), {
-      theme: "filled_black", size: "large", shape: "pill", text: "signin_with", width: 260
-    });
+  } else {
+    firebaseButton.disabled = true;
+    firebaseButton.textContent = "Firebase setup needed";
+    accountStatus.textContent = "Add your Firebase web app settings in Cloudflare Worker variables first.";
   }
-  window.addEventListener("google-ready", initializeGoogleButton);
-  initializeGoogleButton();
   document.getElementById("exit").addEventListener("click", () => {
     stopSending();
     if (socket) socket.close(1000, "Returned to menu");
