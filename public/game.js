@@ -9,6 +9,8 @@
   const multiplierTimer = document.getElementById("multiplierTimer");
   const playerList = document.getElementById("playerList");
   const steer = document.getElementById("steer");
+  const boostButton = document.getElementById("boost");
+  let boosting = false;
   const knob = steer.querySelector("span");
   const colors = {
     lime:"#9be34d", cyan:"#52d9ef", violet:"#a78bfa",
@@ -118,7 +120,7 @@
     stopSending();
     sendTimer = window.setInterval(() => {
       if (socket && socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ angle }));
+        socket.send(JSON.stringify({ angle, boost: boosting }));
       }
     }, 50);
   }
@@ -192,6 +194,17 @@
     if (Math.hypot(dx, dy) > 5) angle = Math.atan2(dy, dx);
   }
 
+  function setBoost(value) {
+    boosting = value;
+    boostButton.classList.toggle("active", boosting);
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ angle, boost: boosting }));
+  }
+  boostButton.addEventListener("pointerdown", event => { event.preventDefault(); boostButton.setPointerCapture(event.pointerId); setBoost(true); });
+  boostButton.addEventListener("pointerup", () => setBoost(false));
+  boostButton.addEventListener("pointercancel", () => setBoost(false));
+  boostButton.addEventListener("lostpointercapture", () => setBoost(false));
+  window.addEventListener("blur", () => setBoost(false));
+
   function releaseSteer(event) {
     if (event.pointerId !== pointerId) return;
     pointerId = null;
@@ -255,6 +268,7 @@
 
     for (const player of snapshot.players || []) {
       const color = colors[player.skin] || colors.lime;
+      const boostPulse = player.boosting ? (0.55 + 0.45 * Math.sin(Date.now() / 55)) : 1;
       const bodyScale = Number.isFinite(player.scale) ? Math.max(1, Math.min(3, player.scale)) : 1;
       if (player.trail && player.trail.length > 1) {
         ctx.lineCap = "round";
@@ -267,14 +281,14 @@
         // Soft shadow follows the full accumulated body length.
         ctx.save();
         ctx.strokeStyle = color;
-        ctx.globalAlpha = 0.22;
+        ctx.globalAlpha = player.boosting ? 0.34 + 0.2 * boostPulse : 0.22;
         ctx.shadowColor = color;
-        ctx.shadowBlur = Math.min(32, 8 + Math.sqrt(player.length || 1) * 1.5);
+        ctx.shadowBlur = Math.min(48, 8 + Math.sqrt(player.length || 1) * 1.5) * (player.boosting ? 1.8 + boostPulse : 1);
         ctx.lineWidth = (31 + Math.min(18, Math.sqrt(player.length || 1))) * bodyScale;
         ctx.stroke();
         ctx.restore();
         ctx.strokeStyle = color;
-        ctx.lineWidth = 22 * bodyScale;
+        ctx.lineWidth = (player.boosting ? 25 + boostPulse * 3 : 22) * bodyScale;
         ctx.stroke();
         // A soft pool of shadow at the tail makes long bodies easier to see.
         const tail = player.trail[player.trail.length - 1];
@@ -288,6 +302,15 @@
           ctx.arc(tail[0], tail[1], radius, 0, Math.PI * 2);
           ctx.fill();
         }
+      }
+      if (player.boosting) {
+        ctx.save();
+        ctx.globalAlpha = 0.22 + boostPulse * 0.18;
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 34 + boostPulse * 24;
+        ctx.beginPath(); ctx.arc(player.x, player.y, 25 * bodyScale, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
       ctx.fillStyle = color;
       ctx.beginPath(); ctx.arc(player.x, player.y, 12 * bodyScale, 0, Math.PI * 2); ctx.fill();
