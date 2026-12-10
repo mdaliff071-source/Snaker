@@ -254,7 +254,7 @@
     const me = snapshot.players.find(player => player.id === myId);
     const camX = me ? me.x : world.w / 2;
     const camY = me ? me.y : world.h / 2;
-    const scale = Math.min(innerWidth / 900, innerHeight / 650, 1.25);
+    const scale = Math.min(innerWidth / 620, innerHeight / 760, 1.15);
 
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     ctx.save();
@@ -299,6 +299,7 @@
     ctx.shadowBlur = 0;
 
     for (const food of snapshot.foods || []) {
+      if (Math.abs(food.x - camX) > halfViewW + 40 || Math.abs(food.y - camY) > halfViewH + 40) continue;
       ctx.fillStyle = food.color;
       ctx.beginPath(); ctx.arc(food.x, food.y, food.r, 0, Math.PI * 2); ctx.fill();
       if (food.dropped && food.value > 1) {
@@ -308,13 +309,14 @@
         ctx.fillText("+" + food.value, food.x, food.y - food.r - 7);
       } else if (food.multiplier > 1) {
         ctx.fillStyle = "#fff3a6";
-        ctx.font = "bold 12px system-ui";
+        ctx.font = "bold 10px system-ui";
         ctx.textAlign = "center";
         ctx.fillText("×" + food.multiplier, food.x, food.y - food.r - 7);
       }
     }
 
     for (const player of snapshot.players || []) {
+      if (Math.abs(player.x - camX) > halfViewW + 200 || Math.abs(player.y - camY) > halfViewH + 200) continue;
       const color = colors[player.skin] || colors.lime;
       const isBoosting = player.boosting || (player.id === myId && boosting);
       const boostPulse = isBoosting ? (0.35 + 0.65 * Math.abs(Math.sin(Date.now() / 42))) : 1;
@@ -332,7 +334,7 @@
         ctx.strokeStyle = color;
         ctx.globalAlpha = isBoosting ? 0.42 + 0.32 * boostPulse : 0.22;
         ctx.shadowColor = color;
-        ctx.shadowBlur = Math.min(22, 5 + Math.sqrt(player.length || 1) * 0.8) * (isBoosting ? 1.8 + boostPulse : 1);
+        ctx.shadowBlur = isBoosting ? 8 : 0;
         ctx.lineWidth = (31 + Math.min(18, Math.sqrt(player.length || 1))) * bodyScale;
         ctx.stroke();
         ctx.restore();
@@ -342,7 +344,7 @@
         // A soft pool of shadow at the tail makes long bodies easier to see.
         const tail = player.trail[player.trail.length - 1];
         if (tail) {
-          const radius = Math.min(32, 10 + Math.sqrt(player.length || 1)) * bodyScale;
+          const radius = Math.min(18, 6 + Math.sqrt(player.length || 1) * 0.4) * bodyScale;
           const glow = ctx.createRadialGradient(tail[0], tail[1], 2, tail[0], tail[1], radius);
           glow.addColorStop(0, color + "55");
           glow.addColorStop(1, color + "00");
@@ -357,7 +359,7 @@
         ctx.globalAlpha = 0.22 + boostPulse * 0.18;
         ctx.fillStyle = color;
         ctx.shadowColor = color;
-        ctx.shadowBlur = 48 + boostPulse * 42;
+        ctx.shadowBlur = 16 + boostPulse * 10;
         ctx.beginPath(); ctx.arc(player.x, player.y, (29 + boostPulse * 8) * bodyScale, 0, Math.PI * 2); ctx.fill();
         // Flickering speed streaks behind the moving snake.
         for (let spark = 0; spark < 7; spark++) {
