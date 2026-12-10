@@ -72,3 +72,17 @@ node bot.js wss://YOUR-WORKERS-DOMAIN.workers.dev/ws "Bot One" cyan
 ```
 
 Replace the URL with your deployed Workers domain. Stop the bot with `Ctrl+C`. Keep Termux open while the bot is playing.
+
+
+## Google sign-in and saved player profile
+
+Google sign-in is optional. Guests can still play, but their profile is not saved. A signed-in player's display name, chosen snake skin, and best score are stored in the multiplayer Durable Object's persistent storage. The game does not store the Google email address. Sign in again after reopening the game to reconnect the profile.
+
+### One-time Google setup
+
+1. In Google Cloud Console, create an OAuth client ID of type **Web application** and add your deployed game origin (for example, `https://snaker.mdaliff071.workers.dev`) to **Authorized JavaScript origins**.
+2. In Cloudflare, open the **snaker** Worker → **Settings** → **Variables and Secrets**.
+3. Add a plain-text variable named `GOOGLE_CLIENT_ID` with the Web application client ID value, then save and deploy.
+4. Retry the Cloudflare build/deploy. The Google button will appear when the client ID is configured.
+
+Never put a Google client secret in the website or GitHub repository. This setup uses the public Web client ID and verifies Google ID tokens on the Worker.
