@@ -69,13 +69,18 @@ function makePlayer(name, skin) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/google-config.js") {
-      const clientId = JSON.stringify(env.GOOGLE_CLIENT_ID || "");
-      return new Response("window.SNAKER_GOOGLE_CLIENT_ID = " + clientId + ";", {
+    if (url.pathname === "/firebase-config.js") {
+      const config = {
+        apiKey: env.FIREBASE_API_KEY || "",
+        authDomain: env.FIREBASE_AUTH_DOMAIN || "",
+        projectId: env.FIREBASE_PROJECT_ID || "",
+        appId: env.FIREBASE_APP_ID || ""
+      };
+      return new Response("window.SNAKER_FIREBASE_CONFIG = " + JSON.stringify(config) + ";", {
         headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" }
       });
     }
-    if (url.pathname === "/api/auth/google" && request.method === "POST") {
+    if (url.pathname === "/api/auth/firebase" && request.method === "POST") {
       const id = env.GAME_ROOM.idFromName("snaker-public-room");
       return env.GAME_ROOM.get(id).fetch(request);
     }
@@ -104,37 +109,47 @@ export class GameRoom {
 
   async fetch(request) {
     const requestUrl = new URL(request.url);
-    if (requestUrl.pathname === "/api/auth/google" && request.method === "POST") {
-      if (!this.env.GOOGLE_CLIENT_ID) {
-        return Response.json({ error: "Google sign-in is not configured on the Worker yet." }, { status: 503 });
+    if (requestUrl.pathname === "/api/auth/firebase" && request.method === "POST") {
+      if (!this.env.FIREBASE_API_KEY) {
+        return Response.json({ error: "Firebase sign-in is not configured on the Worker yet." }, { status: 503 });
       }
       try {
         const body = await request.json();
-        const credential = typeof body.credential === "string" ? body.credential : "";
-        if (!credential || credential.length > 10000) {
-          return Response.json({ error: "Missing Google credential." }, { status: 400 });
+        const idToken = typeof body.idToken === "string" ? body.idToken : "";
+        if (!idToken || idToken.length > 12000) {
+          return Response.json({ error: "Missing Firebase sign-in token." }, { status: 400 });
         }
-        const verifyResponse = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
-        if (!verifyResponse.ok) return Response.json({ error: "Google could not verify this sign-in." }, { status: 401 });
-        const identity = await verifyResponse.json();
-        if (identity.aud !== this.env.GOOGLE_CLIENT_ID ||
-            identity.email_verified !== "true" || !identity.sub ||
-            !["accounts.google.com", "https://accounts.google.com"].includes(identity.iss)) {
-          return Response.json({ error: "Google account verification failed." }, { status: 401 });
+        const verifyResponse = await fetch(
+          "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(this.env.FIREBASE_API_KEY),
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken })
+          }
+        );
+        if (!verifyResponse.ok) {
+          return Response.json({ error: "Firebase could not verify this sign-in." }, { status: 401 });
         }
-        const key = "account:" + identity.sub;
+        const result = await verifyResponse.json();
+        const identity = result.users?.[0];
+        const isGoogleUser = identity?.providerUserInfo?.some(provider => provider.providerId === "google.com");
+        if (!identity?.localId || identity.emailVerified !== true || !isGoogleUser) {
+          return Response.json({ error: "Please sign in with a verified Google account." }, { status: 401 });
+        }
+        const uid = identity.localId;
+        const key = "account:" + uid;
         const saved = await this.ctx.storage.get(key);
         const account = {
-          name: (saved?.name || identity.name || "Player").slice(0, 16),
+          name: (saved?.name || identity.displayName || "Player").slice(0, 16),
           skin: SKINS.has(saved?.skin) ? saved.skin : "lime",
           bestScore: Math.max(0, Number(saved?.bestScore) || 0)
         };
         await this.ctx.storage.put(key, account);
         const ticket = crypto.randomUUID();
-        await this.ctx.storage.put("ticket:" + ticket, { sub: identity.sub, expiresAt: Date.now() + 60000 });
+        await this.ctx.storage.put("ticket:" + ticket, { sub: uid, expiresAt: Date.now() + 60000 });
         return Response.json({ ticket, account });
       } catch (error) {
-        console.error("Google sign-in error:", error);
+        console.error("Firebase sign-in error:", error);
         return Response.json({ error: "Sign-in could not be completed. Please try again." }, { status: 500 });
       }
     }
