@@ -22,6 +22,8 @@
   let myId = null;
   let world = { w:2400, h:1600 };
   let snapshot = { players:[], foods:[] };
+  let previousSnapshot = { players:[], foods:[] };
+  let snapshotReceivedAt = 0;
   let angle = 0;
   let shownEffects = [];
   let pointerId = null;
@@ -90,7 +92,9 @@
         } else if (data.type === "notice") {
           gameStatus.textContent = data.message || "Game updated";
         } else if (data.type === "state") {
+          previousSnapshot = snapshot;
           snapshot = data;
+          snapshotReceivedAt = performance.now();
           shownEffects = (data.players || []).filter(p => p.eatEffect && p.eatEffect.until > Date.now());
           updateHud();
         }
@@ -124,7 +128,7 @@
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({ angle, boost: boosting }));
       }
-    }, 50);
+    }, 33);
   }
 
   function stopSending() {
@@ -135,7 +139,8 @@
   }
 
   function updateHud() {
-    const me = snapshot.players.find(player => player.id === myId);
+    const renderPlayers = getInterpolatedPlayers(now);
+    const me = renderPlayers.find(player => player.id === myId);
     if (me) {
       scoreBox.textContent = String(me.score);
       const remaining = Math.max(0, (me.multiplierUntil || 0) - Date.now());
@@ -245,6 +250,31 @@
     }
   });
 
+  function getInterpolatedPlayers(now) {
+    const elapsed = now - snapshotReceivedAt;
+    const t = Math.max(0, Math.min(1, elapsed / 50));
+    const oldPlayers = new Map((previousSnapshot.players || []).map(player => [player.id, player]));
+    return (snapshot.players || []).map(player => {
+      const old = oldPlayers.get(player.id);
+      if (!old) return player;
+      const mix = (a, b) => a + (b - a) * t;
+      let angleDelta = ((player.angle - old.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const trail = player.trail && old.trail
+        ? player.trail.map((point, i) => {
+            const before = old.trail[i] || point;
+            return [mix(before[0], point[0]), mix(before[1], point[1])];
+          })
+        : player.trail;
+      return {
+        ...player,
+        x: mix(old.x, player.x),
+        y: mix(old.y, player.y),
+        angle: old.angle + angleDelta * t,
+        trail
+      };
+    });
+  }
+
   function draw(now = 0) {
     animationId = requestAnimationFrame(draw);
     if (game.hidden) return;
@@ -315,7 +345,7 @@
       }
     }
 
-    for (const player of snapshot.players || []) {
+    for (const player of renderPlayers) {
       if (Math.abs(player.x - camX) > halfViewW + 200 || Math.abs(player.y - camY) > halfViewH + 200) continue;
       const color = colors[player.skin] || colors.lime;
       const isBoosting = player.boosting || (player.id === myId && boosting);
