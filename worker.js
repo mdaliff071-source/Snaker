@@ -23,8 +23,9 @@ function makeFood() {
 }
 
 function getPlayerScale(score) {
-  const milestones = [2343, 234434, 238484].filter(limit => score >= limit).length;
-  return Math.pow(1.2, milestones);
+  // Smooth growth: at the score cap, the 24px snake head reaches the 12,000px arena diameter.
+  const progress = Math.max(0, Math.min(1, score / MAX_SCORE));
+  return 1 + 499 * progress;
 }
 
 function makePlayer(name, skin) {
@@ -142,7 +143,8 @@ export class GameRoom {
         const food = this.foods[i];
         const dx = player.x - food.x;
         const dy = player.y - food.y;
-        if (dx * dx + dy * dy < 24 * 24) {
+        const eatRadius = 24 * getPlayerScale(player.score);
+        if (dx * dx + dy * dy < eatRadius * eatRadius) {
           const eatenAt = Date.now();
           const foodMultiplier = Number.isFinite(food.multiplier) ? Math.max(1, Math.min(10, food.multiplier)) : 1;
           if (foodMultiplier > 1 && foodMultiplier > (player.multiplierUntil > eatenAt ? player.activeMultiplier : 1)) {
