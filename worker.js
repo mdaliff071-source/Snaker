@@ -69,6 +69,16 @@ function makePlayer(name, skin) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/google-config.js") {
+      const clientId = JSON.stringify(env.GOOGLE_CLIENT_ID || "");
+      return new Response("window.SNAKER_GOOGLE_CLIENT_ID = " + clientId + ";", {
+        headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" }
+      });
+    }
+    if (url.pathname === "/api/auth/google" && request.method === "POST") {
+      const id = env.GAME_ROOM.idFromName("snaker-public-room");
+      return env.GAME_ROOM.get(id).fetch(request);
+    }
     if (url.pathname === "/ws") {
       if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
         return new Response("WebSocket upgrade required", { status: 426 });
@@ -85,6 +95,7 @@ export class GameRoom {
     this.ctx = ctx;
     this.env = env;
     this.sessions = new Map();
+    this.lastAccountSave = 0;
     this.foods = Array.from({ length: FOOD_TOTAL }, makeFood);
     this.deathEffects = [];
     this.lastUpdate = Date.now();
@@ -92,13 +103,67 @@ export class GameRoom {
   }
 
   async fetch(request) {
+    const requestUrl = new URL(request.url);
+    if (requestUrl.pathname === "/api/auth/google" && request.method === "POST") {
+      if (!this.env.GOOGLE_CLIENT_ID) {
+        return Response.json({ error: "Google sign-in is not configured on the Worker yet." }, { status: 503 });
+      }
+      try {
+        const body = await request.json();
+        const credential = typeof body.credential === "string" ? body.credential : "";
+        if (!credential || credential.length > 10000) {
+          return Response.json({ error: "Missing Google credential." }, { status: 400 });
+        }
+        const verifyResponse = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
+        if (!verifyResponse.ok) return Response.json({ error: "Google could not verify this sign-in." }, { status: 401 });
+        const identity = await verifyResponse.json();
+        if (identity.aud !== this.env.GOOGLE_CLIENT_ID ||
+            identity.email_verified !== "true" || !identity.sub ||
+            !["accounts.google.com", "https://accounts.google.com"].includes(identity.iss)) {
+          return Response.json({ error: "Google account verification failed." }, { status: 401 });
+        }
+        const key = "account:" + identity.sub;
+        const saved = await this.ctx.storage.get(key);
+        const account = {
+          name: (saved?.name || identity.name || "Player").slice(0, 16),
+          skin: SKINS.has(saved?.skin) ? saved.skin : "lime",
+          bestScore: Math.max(0, Number(saved?.bestScore) || 0)
+        };
+        await this.ctx.storage.put(key, account);
+        const ticket = crypto.randomUUID();
+        await this.ctx.storage.put("ticket:" + ticket, { sub: identity.sub, expiresAt: Date.now() + 60000 });
+        return Response.json({ ticket, account });
+      } catch (error) {
+        console.error("Google sign-in error:", error);
+        return Response.json({ error: "Sign-in could not be completed. Please try again." }, { status: 500 });
+      }
+    }
+
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     server.accept();
 
     const url = new URL(request.url);
-    const player = makePlayer(url.searchParams.get("name"), url.searchParams.get("skin"));
+    let accountSub = null;
+    let account = null;
+    const ticket = url.searchParams.get("ticket");
+    if (ticket && ticket.length <= 64) {
+      const ticketKey = "ticket:" + ticket;
+      const ticketData = await this.ctx.storage.get(ticketKey);
+      if (ticketData) {
+        await this.ctx.storage.delete(ticketKey);
+        if (ticketData.expiresAt > Date.now()) {
+          accountSub = ticketData.sub;
+          account = await this.ctx.storage.get("account:" + accountSub);
+        }
+      }
+    }
+    const player = makePlayer(account?.name || url.searchParams.get("name"), account?.skin || url.searchParams.get("skin"));
+    if (accountSub && account) {
+      player.accountSub = accountSub;
+      player.bestScore = Math.max(account.bestScore || 0, player.score);
+    }
     const id = player.id;
     this.sessions.set(id, { socket: server, player });
 
@@ -176,6 +241,7 @@ export class GameRoom {
       player.x = nextX;
       player.y = nextY;
       player.score = Math.max(0, Math.min(MAX_SCORE, Math.floor(Number(player.score) || 0)));
+      if (player.accountSub) player.bestScore = Math.max(player.bestScore || 0, player.score);
       const lastPoint = player.trail[0];
       const trailPointSpacing = 10 * getPlayerScale(player.score);
       if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= trailPointSpacing * trailPointSpacing) {
@@ -246,6 +312,7 @@ export class GameRoom {
     for (const player of players) {
       if (!deadPlayers.has(player.id)) continue;
       const deathAt = Date.now();
+      if (player.accountSub) player.bestScore = Math.max(player.bestScore || 0, player.score);
       const deathTrail = (player.trail || []).map(point => [point[0], point[1]]);
       deathTrail.unshift([player.x, player.y]);
       this.deathEffects.push({
@@ -292,9 +359,30 @@ export class GameRoom {
       player.trail = [];
       player.boosting = false;
     }
+    if (now - this.lastAccountSave >= 10000) {
+      this.lastAccountSave = now;
+      for (const player of players) {
+        if (player.accountSub) this.saveAccount(player).catch(error => console.error("Account save error:", error));
+      }
+    }
   }
 
-  removePlayer(id) {
+  async saveAccount(player) {
+    if (!player.accountSub) return;
+    const key = "account:" + player.accountSub;
+    const previous = await this.ctx.storage.get(key) || {};
+    await this.ctx.storage.put(key, {
+      name: (player.name || previous.name || "Player").slice(0, 16),
+      skin: SKINS.has(player.skin) ? player.skin : (previous.skin || "lime"),
+      bestScore: Math.max(Number(previous.bestScore) || 0, Number(player.bestScore) || 0, Number(player.score) || 0)
+    });
+  }
+
+  async removePlayer(id) {
+    const session = this.sessions.get(id);
+    if (session?.player?.accountSub) {
+      try { await this.saveAccount(session.player); } catch (error) { console.error("Account save error:", error); }
+    }
     this.sessions.delete(id);
     this.broadcast();
   }
