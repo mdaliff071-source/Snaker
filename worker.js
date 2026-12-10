@@ -163,7 +163,8 @@ export class GameRoom {
       player.y = nextY;
       player.score = Math.max(0, Math.min(MAX_SCORE, Math.floor(Number(player.score) || 0)));
       const lastPoint = player.trail[0];
-      if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= 100) {
+      const trailPointSpacing = 10 * getPlayerScale(player.score);
+      if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= trailPointSpacing * trailPointSpacing) {
         player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
       }
       const wantedTrailPoints = Math.min(MAX_TRAIL_POINTS, 12 + Math.floor(player.score / 5));
