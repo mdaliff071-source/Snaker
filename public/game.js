@@ -10,6 +10,8 @@
   const playerList = document.getElementById("playerList");
   const steer = document.getElementById("steer");
   const boostButton = document.getElementById("boost");
+  const minimapCanvas = document.getElementById("minimap");
+  const minimapCtx = minimapCanvas.getContext("2d");
   let boosting = false;
   let boostPointerId = null;
   const knob = steer.querySelector("span");
@@ -276,6 +278,61 @@
     });
   }
 
+  function drawMinimap(players) {
+    const w = minimapCanvas.width;
+    const h = minimapCanvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(w, h) / 2 - 5;
+    const mapScale = (radius * 2) / Math.min(world.w, world.h);
+    minimapCtx.clearRect(0, 0, w, h);
+    minimapCtx.fillStyle = "#0c1728";
+    minimapCtx.beginPath();
+    minimapCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    minimapCtx.fill();
+    minimapCtx.save();
+    minimapCtx.beginPath();
+    minimapCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    minimapCtx.clip();
+    minimapCtx.strokeStyle = "#344966";
+    minimapCtx.lineWidth = 1;
+    minimapCtx.beginPath();
+    minimapCtx.moveTo(cx - radius, cy);
+    minimapCtx.lineTo(cx + radius, cy);
+    minimapCtx.moveTo(cx, cy - radius);
+    minimapCtx.lineTo(cx, cy + radius);
+    minimapCtx.stroke();
+    for (const player of players) {
+      const trail = player.trail || [];
+      if (trail.length > 1) {
+        minimapCtx.beginPath();
+        for (let i = trail.length - 1; i >= 0; i--) {
+          const x = cx + (trail[i][0] - world.w / 2) * mapScale;
+          const y = cy + (trail[i][1] - world.h / 2) * mapScale;
+          if (i === trail.length - 1) minimapCtx.moveTo(x, y);
+          else minimapCtx.lineTo(x, y);
+        }
+        minimapCtx.strokeStyle = player.id === myId ? "#ff555d" : (colors[player.skin] || "#9be34d");
+        minimapCtx.lineWidth = player.id === myId ? 2.8 : 1.8;
+        minimapCtx.lineCap = "round";
+        minimapCtx.lineJoin = "round";
+        minimapCtx.stroke();
+      }
+      const hx = cx + (player.x - world.w / 2) * mapScale;
+      const hy = cy + (player.y - world.h / 2) * mapScale;
+      minimapCtx.beginPath();
+      minimapCtx.arc(hx, hy, player.id === myId ? 4.2 : 2.7, 0, Math.PI * 2);
+      minimapCtx.fillStyle = player.id === myId ? "#ff555d" : (colors[player.skin] || "#9be34d");
+      minimapCtx.fill();
+      if (player.id === myId) {
+        minimapCtx.strokeStyle = "#ffffff";
+        minimapCtx.lineWidth = 1.3;
+        minimapCtx.stroke();
+      }
+    }
+    minimapCtx.restore();
+  }
+
   function draw(now = 0) {
     animationId = requestAnimationFrame(draw);
     if (game.hidden) return;
@@ -283,6 +340,7 @@
     lastDrawAt = now;
 
     const renderPlayers = getInterpolatedPlayers(now);
+    drawMinimap(renderPlayers);
     const me = renderPlayers.find(player => player.id === myId);
     const camX = me ? me.x : world.w / 2;
     const camY = me ? me.y : world.h / 2;
