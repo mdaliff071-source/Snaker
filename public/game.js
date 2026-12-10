@@ -25,8 +25,9 @@
   let socket = null;
   let myId = null;
   let world = { w:2400, h:1600 };
-  let snapshot = { players:[], foods:[] };
-  let previousSnapshot = { players:[], foods:[] };
+  let snapshot = { players:[], foods:[], deathEffects:[] };
+  let previousSnapshot = { players:[], foods:[], deathEffects:[] };
+  let deathEffects = [];
   let snapshotReceivedAt = 0;
   let angle = 0;
   let shownEffects = [];
@@ -98,6 +99,7 @@
         } else if (data.type === "state") {
           previousSnapshot = snapshot;
           snapshot = data;
+          deathEffects = Array.isArray(data.deathEffects) ? data.deathEffects : [];
           snapshotReceivedAt = performance.now();
           shownEffects = (data.players || []).filter(p => p.eatEffect && p.eatEffect.until > Date.now());
           updateHud();
@@ -334,6 +336,58 @@
     minimapCtx.restore();
   }
 
+  function drawDeathEffects(now) {
+    for (const effect of deathEffects) {
+      const duration = Math.max(1, effect.until - effect.createdAt);
+      const progress = Math.max(0, Math.min(1, (Date.now() - effect.createdAt) / duration));
+      if (progress >= 1) continue;
+      const alpha = 1 - progress;
+      const size = Math.max(1, Number(effect.scale) || 1);
+      const color = colors[effect.skin] || colors.lime;
+      const points = effect.trail || [[effect.x, effect.y]];
+      const stride = Math.max(1, Math.floor(points.length / 36));
+
+      // The body flashes, contracts, then bursts into glowing food-like particles.
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.72;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(2, 23 * size * (1 - progress * 0.72));
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (let i = points.length - 1; i >= 0; i--) {
+        const p = points[i];
+        if (i === points.length - 1) ctx.moveTo(p[0], p[1]);
+        else ctx.lineTo(p[0], p[1]);
+      }
+      ctx.stroke();
+
+      for (let i = 0; i < points.length; i += stride) {
+        const p = points[i];
+        for (let particle = 0; particle < 3; particle++) {
+          const seed = i * 2.399 + particle * 2.094;
+          const travel = (18 + particle * 9 + (i % 5) * 3) * size * progress;
+          const px = p[0] + Math.cos(seed) * travel;
+          const py = p[1] + Math.sin(seed) * travel;
+          const particleRadius = Math.max(1.5, (3 + particle) * size * (1 - progress * 0.45));
+          ctx.globalAlpha = alpha * (0.8 - particle * 0.12);
+          ctx.fillStyle = particle === 0 ? "#fff2a8" : color;
+          ctx.beginPath();
+          ctx.arc(px, py, particleRadius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.globalAlpha = alpha * 0.7;
+      ctx.strokeStyle = "#fff2a8";
+      ctx.lineWidth = Math.max(2, 5 * size * (1 - progress));
+      ctx.beginPath();
+      ctx.arc(effect.x, effect.y, (12 + 105 * progress) * size, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function draw(now = 0) {
     animationId = requestAnimationFrame(draw);
     if (game.hidden) return;
@@ -390,6 +444,8 @@
     ctx.shadowBlur = 0;
     ctx.stroke();
     ctx.shadowBlur = 0;
+
+    drawDeathEffects(now);
 
     for (const food of snapshot.foods || []) {
       if (Math.abs(food.x - camX) > halfViewW + 40 || Math.abs(food.y - camY) > halfViewH + 40) continue;
