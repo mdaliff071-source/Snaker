@@ -30,7 +30,7 @@
   let lastDrawAt = 0;
 
   function resize() {
-    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const dpr = 1; // Native CSS resolution is lighter for older phones.
     canvas.width = Math.floor(innerWidth * dpr);
     canvas.height = Math.floor(innerHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -293,8 +293,8 @@
     ctx.arc(world.w / 2, world.h / 2, Math.min(world.w, world.h) / 2 - 4, 0, Math.PI * 2);
     ctx.strokeStyle = "#9bb7d8";
     ctx.lineWidth = 10;
-    ctx.shadowColor = "#78a9e8";
-    ctx.shadowBlur = 22;
+    
+    ctx.shadowBlur = 0;
     ctx.stroke();
     ctx.shadowBlur = 0;
 
@@ -333,33 +333,22 @@
         ctx.save();
         ctx.strokeStyle = color;
         ctx.globalAlpha = isBoosting ? 0.42 + 0.32 * boostPulse : 0.22;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = isBoosting ? 8 : 0;
+        
+        ctx.shadowBlur = 0;
         ctx.lineWidth = (31 + Math.min(18, Math.sqrt(player.length || 1))) * bodyScale;
         ctx.stroke();
         ctx.restore();
         ctx.strokeStyle = color;
         ctx.lineWidth = (isBoosting ? 27 + boostPulse * 5 : 22) * bodyScale;
         ctx.stroke();
-        // A soft pool of shadow at the tail makes long bodies easier to see.
-        const tail = player.trail[player.trail.length - 1];
-        if (tail) {
-          const radius = Math.min(18, 6 + Math.sqrt(player.length || 1) * 0.4) * bodyScale;
-          const glow = ctx.createRadialGradient(tail[0], tail[1], 2, tail[0], tail[1], radius);
-          glow.addColorStop(0, color + "55");
-          glow.addColorStop(1, color + "00");
-          ctx.fillStyle = glow;
-          ctx.beginPath();
-          ctx.arc(tail[0], tail[1], radius, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        // Skip per-frame tail gradients on low-end mobile GPUs.
       }
       if (isBoosting) {
         ctx.save();
         ctx.globalAlpha = 0.22 + boostPulse * 0.18;
         ctx.fillStyle = color;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 16 + boostPulse * 10;
+        
+        ctx.shadowBlur = 0;
         ctx.beginPath(); ctx.arc(player.x, player.y, (29 + boostPulse * 8) * bodyScale, 0, Math.PI * 2); ctx.fill();
         // Flickering speed streaks behind the moving snake.
         for (let spark = 0; spark < 7; spark++) {
@@ -400,8 +389,8 @@
     ctx.arc(world.w / 2, world.h / 2, Math.min(world.w, world.h) / 2 - 4, 0, Math.PI * 2);
     ctx.strokeStyle = "#9bb7d8";
     ctx.lineWidth = 10;
-    ctx.shadowColor = "#78a9e8";
-    ctx.shadowBlur = 22;
+    
+    ctx.shadowBlur = 0;
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.restore();
