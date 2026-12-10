@@ -144,7 +144,9 @@ export class GameRoom {
     const players = Array.from(this.sessions.values(), item => item.player);
     for (const player of players) {
       let turn = ((player.targetAngle - player.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      const maxTurn = player.turnRate * dt;
+      // Larger snakes turn a little more slowly, while keeping controls responsive.
+      const scaleTurnFactor = Math.pow(getPlayerScale(player.score), 0.18);
+      const maxTurn = (player.turnRate / scaleTurnFactor) * dt;
       turn = Math.max(-maxTurn, Math.min(maxTurn, turn));
       player.angle = (player.angle + turn + Math.PI * 2) % (Math.PI * 2);
       let nextX = player.x + Math.cos(player.angle) * player.speed * (player.boosting ? 2.5 : 1) * dt;
