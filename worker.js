@@ -4,7 +4,7 @@ const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
 const WORLD_RADIUS = 6000;
 const MAX_SCORE = 2147483648;
-const MAX_TRAIL_POINTS = 2400;
+const MAX_TRAIL_POINTS = 600;
 const FOOD_TOTAL = 110;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
@@ -24,9 +24,9 @@ function makeFood() {
 }
 
 function getPlayerScale(score) {
-  // Smooth growth: at the score cap, the 24px snake head reaches the 12,000px arena diameter.
+  // Slow, smooth growth: a small score barely changes size; at the score cap scale reaches 4x.
   const progress = Math.max(0, Math.min(1, score / MAX_SCORE));
-  return 1 + 499 * Math.pow(progress, 0.25);
+  return 1 + 3 * Math.pow(progress, 0.45);
 }
 
 function makePlayer(name, skin) {
@@ -71,6 +71,7 @@ export class GameRoom {
     this.sessions = new Map();
     this.foods = Array.from({ length: FOOD_TOTAL }, makeFood);
     this.lastUpdate = Date.now();
+    this.lastBroadcast = 0;
   }
 
   async fetch(request) {
@@ -118,7 +119,10 @@ export class GameRoom {
     this.lastUpdate = now;
     try {
       this.advanceWorld(dt);
-      this.broadcast();
+      if (now - this.lastBroadcast >= 80) {
+        this.lastBroadcast = now;
+        this.broadcast();
+      }
     } catch (error) {
       console.error("Snaker update error:", error);
       try { session.socket.send(JSON.stringify({ type: "notice", message: "Game update recovered" })); } catch (_) {}
@@ -126,6 +130,9 @@ export class GameRoom {
   }
 
   advanceWorld(dt) {
+    const now = Date.now();
+    this.foods = this.foods.filter(food => food.expiresAt > now);
+    while (this.foods.length < FOOD_TOTAL) this.foods.push(makeFood());
     const players = Array.from(this.sessions.values(), item => item.player);
     for (const player of players) {
       let turn = ((player.targetAngle - player.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -147,10 +154,12 @@ export class GameRoom {
       player.x = nextX;
       player.y = nextY;
       player.score = Math.max(0, Math.min(MAX_SCORE, Math.floor(Number(player.score) || 0)));
-      this.foods = this.foods.filter(food => food.expiresAt > Date.now());
-
-      player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
-      player.trail.length = Math.min(player.trail.length, MAX_TRAIL_POINTS);
+      const lastPoint = player.trail[0];
+      if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= 64) {
+        player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
+      }
+      const wantedTrailPoints = Math.min(MAX_TRAIL_POINTS, 12 + player.length * 2);
+      player.trail.length = Math.min(player.trail.length, wantedTrailPoints);
 
       for (let i = 0; i < this.foods.length; i++) {
         const food = this.foods[i];
