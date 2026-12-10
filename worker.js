@@ -30,6 +30,7 @@ function makePlayer(name, skin) {
     angle: Math.random() * Math.PI * 2,
     targetAngle: Math.random() * Math.PI * 2,
     speed: 155,
+    boosting: false,
     turnRate: 8.0,
     length: 12,
     score: 0,
@@ -98,6 +99,7 @@ export class GameRoom {
       if (Number.isFinite(nextAngle)) {
         session.player.targetAngle = ((nextAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       }
+      session.player.boosting = data.boost === true;
     } catch (_) {
       return;
     }
@@ -122,9 +124,9 @@ export class GameRoom {
       turn = Math.max(-maxTurn, Math.min(maxTurn, turn));
       player.angle = (player.angle + turn + Math.PI * 2) % (Math.PI * 2);
       player.x = Math.max(12, Math.min(WORLD_W - 12,
-        player.x + Math.cos(player.angle) * player.speed * dt));
+        player.x + Math.cos(player.angle) * player.speed * (player.boosting ? 1.85 : 1) * dt));
       player.y = Math.max(12, Math.min(WORLD_H - 12,
-        player.y + Math.sin(player.angle) * player.speed * dt));
+        player.y + Math.sin(player.angle) * player.speed * (player.boosting ? 1.85 : 1) * dt));
 
       player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
       player.trail.length = Math.min(player.trail.length, Math.max(20, player.length * 5));
@@ -220,6 +222,7 @@ export class GameRoom {
         angle: player.angle,
         length: player.length,
         score: player.score,
+        boosting: player.boosting,
         scale: getPlayerScale(player.score),
         activeMultiplier: player.multiplierUntil > Date.now() ? player.activeMultiplier : 1,
         multiplierUntil: player.multiplierUntil > Date.now() ? player.multiplierUntil : 0,
