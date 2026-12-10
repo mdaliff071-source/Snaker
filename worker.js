@@ -1,13 +1,20 @@
-const WORLD_W = 2400;
-const WORLD_H = 1600;
+const WORLD_W = 12000;
+const WORLD_H = 12000;
+const WORLD_CX = WORLD_W / 2;
+const WORLD_CY = WORLD_H / 2;
+const WORLD_RADIUS = 6000;
+const MAX_SCORE = 2147483648;
+const MAX_TRAIL_POINTS = 2400;
 const FOOD_TOTAL = 110;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
 
 function makeFood() {
+  const angle = Math.random() * Math.PI * 2;
+  const distance = Math.sqrt(Math.random()) * (WORLD_RADIUS - 30);
   return {
-    x: 30 + Math.floor(Math.random() * (WORLD_W - 60)),
-    y: 30 + Math.floor(Math.random() * (WORLD_H - 60)),
+    x: WORLD_CX + Math.cos(angle) * distance,
+    y: WORLD_CY + Math.sin(angle) * distance,
     r: 5 + Math.floor(Math.random() * 5),
     color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)],
     value: 1,
@@ -25,8 +32,8 @@ function makePlayer(name, skin) {
     id: crypto.randomUUID().slice(0, 8),
     name: (name || "Player").slice(0, 16),
     skin: SKINS.has(skin) ? skin : "lime",
-    x: 250 + Math.random() * (WORLD_W - 500),
-    y: 250 + Math.random() * (WORLD_H - 500),
+    x: WORLD_CX + (Math.random() - 0.5) * 900,
+    y: WORLD_CY + (Math.random() - 0.5) * 900,
     angle: Math.random() * Math.PI * 2,
     targetAngle: Math.random() * Math.PI * 2,
     speed: 155,
@@ -129,7 +136,7 @@ export class GameRoom {
         player.y + Math.sin(player.angle) * player.speed * (player.boosting ? 1.85 : 1) * dt));
 
       player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
-      player.trail.length = Math.min(player.trail.length, Math.max(20, player.length * 5));
+      player.trail.length = Math.min(player.trail.length, MAX_TRAIL_POINTS);
 
       for (let i = 0; i < this.foods.length; i++) {
         const food = this.foods[i];
@@ -147,9 +154,11 @@ export class GameRoom {
             player.multiplierUntil = 0;
           }
           const baseValue = Number.isFinite(food.value) ? Math.max(1, Math.floor(food.value)) : 1;
-          const points = baseValue * (player.multiplierUntil > eatenAt ? player.activeMultiplier : 1);
-          player.score += points;
-          player.length += points;
+          const wantedPoints = baseValue * (player.multiplierUntil > eatenAt ? player.activeMultiplier : 1);
+          const points = Math.min(wantedPoints, Math.max(0, MAX_SCORE - player.score));
+          player.score = Math.min(MAX_SCORE, player.score + points);
+          // Each food adds one body segment, not its full score value.
+          player.length += 1;
           player.eatEffect = { text: points > 1 ? "+" + points : "+1", until: eatenAt + 900 };
           this.foods[i] = makeFood();
         }
@@ -182,8 +191,8 @@ export class GameRoom {
             const angle = Math.random() * Math.PI * 2;
             const distance = 18 + Math.random() * 85;
             this.foods.push({
-              x: Math.max(12, Math.min(WORLD_W - 12, player.x + Math.cos(angle) * distance)),
-              y: Math.max(12, Math.min(WORLD_H - 12, player.y + Math.sin(angle) * distance)),
+              x: Math.max(WORLD_CX - WORLD_RADIUS + 12, Math.min(WORLD_CX + WORLD_RADIUS - 12, player.x + Math.cos(angle) * distance)),
+              y: Math.max(WORLD_CY - WORLD_RADIUS + 12, Math.min(WORLD_CY + WORLD_RADIUS - 12, player.y + Math.sin(angle) * distance)),
               r: Math.min(15, 5 + Math.sqrt(value) * 1.5),
               color: "#ffd45a",
               value,
@@ -192,8 +201,8 @@ export class GameRoom {
             });
           }
         }
-        player.x = 250 + Math.random() * (WORLD_W - 500);
-        player.y = 250 + Math.random() * (WORLD_H - 500);
+        player.x = WORLD_CX + (Math.random() - 0.5) * 900;
+        player.y = WORLD_CY + (Math.random() - 0.5) * 900;
         player.angle = Math.random() * Math.PI * 2;
         player.targetAngle = player.angle;
         player.score = 0;
