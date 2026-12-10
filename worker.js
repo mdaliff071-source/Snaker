@@ -124,7 +124,7 @@ export class GameRoom {
     this.lastUpdate = now;
     try {
       this.advanceWorld(dt);
-      if (now - this.lastBroadcast >= 150) {
+      if (now - this.lastBroadcast >= 50) {
         this.lastBroadcast = now;
         this.broadcast();
       }
