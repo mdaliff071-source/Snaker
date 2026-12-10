@@ -4,6 +4,10 @@
   const canvas = document.getElementById("world");
   const ctx = canvas.getContext("2d");
   const status = document.getElementById("status");
+  const accountStatus = document.getElementById("accountStatus");
+  let authTicket = null;
+  let signedInAccount = null;
+  let googleButtonReady = false;
   const gameStatus = document.getElementById("gameStatus");
   const scoreBox = document.getElementById("score");
   const multiplierTimer = document.getElementById("multiplierTimer");
@@ -55,6 +59,48 @@
   });
 
   document.getElementById("play").addEventListener("click", connect);
+
+  async function handleGoogleCredential(response) {
+    accountStatus.textContent = "Verifying Google account...";
+    try {
+      const result = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential: response.credential })
+      });
+      const data = await result.json();
+      if (!result.ok || !data.ticket) throw new Error(data.error || "Google sign-in failed");
+      authTicket = data.ticket;
+      signedInAccount = data.account;
+      document.getElementById("playerName").value = data.account.name || "Player";
+      document.getElementById("skin").value = data.account.skin || "lime";
+      accountStatus.textContent = "Signed in as " + (data.account.name || "Google player") +
+        " · Best score: " + (data.account.bestScore || 0) + " · Progress saves to this account.";
+    } catch (error) {
+      accountStatus.textContent = error.message || "Google sign-in failed. Try again.";
+    }
+  }
+
+  function initializeGoogleButton() {
+    if (googleButtonReady) return;
+    const clientId = window.SNAKER_GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      accountStatus.textContent = "Google sign-in setup is not finished yet. Add GOOGLE_CLIENT_ID in Cloudflare Worker variables.";
+      return;
+    }
+    if (!window.google || !window.google.accounts || !window.google.accounts.id) return;
+    googleButtonReady = true;
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: handleGoogleCredential,
+      auto_select: false
+    });
+    window.google.accounts.id.renderButton(document.getElementById("googleSignIn"), {
+      theme: "filled_black", size: "large", shape: "pill", text: "signin_with", width: 260
+    });
+  }
+  window.addEventListener("google-ready", initializeGoogleButton);
+  initializeGoogleButton();
   document.getElementById("exit").addEventListener("click", () => {
     stopSending();
     if (socket) socket.close(1000, "Returned to menu");
@@ -73,7 +119,8 @@
     const skin = document.getElementById("skin").value;
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const url = protocol + "//" + location.host + "/ws?name=" +
-      encodeURIComponent(name) + "&skin=" + encodeURIComponent(skin);
+      encodeURIComponent(name) + "&skin=" + encodeURIComponent(skin) +
+      (authTicket ? "&ticket=" + encodeURIComponent(authTicket) : "");
 
     status.textContent = "Connecting to the arena...";
     const nextSocket = new WebSocket(url);
@@ -83,6 +130,12 @@
       if (socket !== nextSocket) return;
       menu.hidden = true;
       game.hidden = false;
+      if (authTicket) {
+        authTicket = null;
+        gameStatus.textContent = "Signed in · progress saving";
+      } else if (!signedInAccount) {
+        gameStatus.textContent = "Guest game · progress not saved";
+      }
       gameStatus.textContent = "Connected";
       startSending();
     });
