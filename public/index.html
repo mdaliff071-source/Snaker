@@ -12,10 +12,6 @@
   <main id="menu" class="panel">
     <div class="brand"><span class="brand-icon">🐍</span><div><p class="eyebrow">MULTIPLAYER ARENA</p><h1>Snaker <em>Online</em></h1></div></div>
     <p class="subtitle">Grow your snake. Explore the arena. Play together.</p>
-    <div class="account-box">
-      <button id="firebaseSignIn" class="google-signin" type="button">Continue with Google</button>
-      <p id="accountStatus" role="status">Sign in with Google through Firebase to save your name and progress. Guest progress is not saved.</p>
-    </div>
     <label for="playerName">PLAYER NAME</label>
     <input id="playerName" maxlength="16" value="Player" autocomplete="nickname" spellcheck="false">
     <label for="skin">CHOOSE YOUR SNAKE</label>
@@ -47,9 +43,6 @@
     <button id="boost" type="button" aria-label="Hold to boost">BOOST ⚡</button>
     <p id="gameStatus" role="status" aria-live="polite">Connecting...</p>
   </section>
-  <script src="/firebase-config.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="/game.js" defer></script>
 </body>
 </html>
