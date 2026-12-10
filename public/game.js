@@ -80,7 +80,7 @@
       document.getElementById("playerName").value = data.account.name || "Player";
       document.getElementById("skin").value = data.account.skin || "lime";
       accountStatus.textContent = "Signed in · Best score: " + (data.account.bestScore || 0) +
-        " · Name, skin and best score save to Firebase-linked profile.";
+        " · Name, skin and best score save to your game profile.";
     } catch (error) {
       lastFirebaseUid = null;
       accountStatus.textContent = error.message || "Sign-in failed. Please try again.";
