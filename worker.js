@@ -4,7 +4,7 @@ const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
 const WORLD_RADIUS = 1800;
 const MAX_SCORE = 2147483648;
-const MAX_TRAIL_POINTS = 120;
+const MAX_TRAIL_POINTS = 140;
 const FOOD_TOTAL = 70;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
@@ -31,7 +31,7 @@ function playersForFoodAnchor(sessions) {
 function getPlayerScale(score) {
   // Slow, smooth growth: a small score barely changes size; at the score cap scale reaches 4x.
   const progress = Math.max(0, Math.min(1, score / MAX_SCORE));
-  return 1 + 3 * Math.pow(progress, 0.45);
+  return 1 + 7 * Math.pow(progress, 0.45);
 }
 
 function makePlayer(name, skin) {
@@ -163,7 +163,7 @@ export class GameRoom {
       player.y = nextY;
       player.score = Math.max(0, Math.min(MAX_SCORE, Math.floor(Number(player.score) || 0)));
       const lastPoint = player.trail[0];
-      if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= 144) {
+      if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= 100) {
         player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
       }
       const wantedTrailPoints = Math.min(MAX_TRAIL_POINTS, 12 + player.length);
