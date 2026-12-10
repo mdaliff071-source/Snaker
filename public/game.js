@@ -303,7 +303,7 @@
       const color = colors[player.skin] || colors.lime;
       const isBoosting = player.boosting || (player.id === myId && boosting);
       const boostPulse = isBoosting ? (0.35 + 0.65 * Math.abs(Math.sin(Date.now() / 42))) : 1;
-      const bodyScale = Number.isFinite(player.scale) ? Math.max(1, Math.min(3, player.scale)) : 1;
+      const bodyScale = Number.isFinite(player.scale) ? Math.max(1, player.scale) : 1;
       if (player.trail && player.trail.length > 1) {
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
