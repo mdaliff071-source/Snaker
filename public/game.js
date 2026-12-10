@@ -284,7 +284,9 @@
     const me = renderPlayers.find(player => player.id === myId);
     const camX = me ? me.x : world.w / 2;
     const camY = me ? me.y : world.h / 2;
-    const scale = Math.min(innerWidth / 620, innerHeight / 760, 1.15);
+    const baseScale = Math.min(innerWidth / 620, innerHeight / 760, 1.15);
+    const playerScale = me && Number.isFinite(me.scale) ? Math.max(1, me.scale) : 1;
+    const scale = Math.max(0.16, baseScale / Math.pow(playerScale, 0.45));
 
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     ctx.save();
