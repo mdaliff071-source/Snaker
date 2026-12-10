@@ -350,11 +350,25 @@
     }
 
     for (const player of renderPlayers) {
-      if (Math.abs(player.x - camX) > halfViewW + 200 || Math.abs(player.y - camY) > halfViewH + 200) continue;
+      const bodyScale = Number.isFinite(player.scale) ? Math.max(1, player.scale) : 1;
+      const viewMargin = 24 * bodyScale;
+      const headInView = Math.abs(player.x - camX) <= halfViewW + viewMargin &&
+        Math.abs(player.y - camY) <= halfViewH + viewMargin;
+      let bodyInView = false;
+      if (!headInView && player.trail) {
+        for (let pointIndex = 0; pointIndex < player.trail.length; pointIndex++) {
+          const point = player.trail[pointIndex];
+          if (Math.abs(point[0] - camX) <= halfViewW + viewMargin &&
+              Math.abs(point[1] - camY) <= halfViewH + viewMargin) {
+            bodyInView = true;
+            break;
+          }
+        }
+      }
+      if (!headInView && !bodyInView) continue;
       const color = colors[player.skin] || colors.lime;
       const isBoosting = player.boosting || (player.id === myId && boosting);
       const boostPulse = isBoosting ? (0.35 + 0.65 * Math.abs(Math.sin(Date.now() / 42))) : 1;
-      const bodyScale = Number.isFinite(player.scale) ? Math.max(1, player.scale) : 1;
       if (player.trail && player.trail.length > 1) {
         const points = player.trail;
         // Continuous rounded underbody prevents visible gaps between textured PNG stamps.
@@ -385,8 +399,8 @@
         // Overlapping PNG texture stamps add color detail without a segmented/pakora silhouette.
         if (wormSegment.complete && wormSegment.naturalWidth) {
           const step = 2;
-          const stampLength = 54 * bodyScale;
-          const stampWidth = 28 * bodyScale;
+          const stampLength = 42 * bodyScale;
+          const stampWidth = 23 * bodyScale;
           for (let i = points.length - 2; i >= 1; i -= step) {
             const p = points[i];
             const before = points[Math.min(points.length - 1, i + 2)];
