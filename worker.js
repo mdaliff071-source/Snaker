@@ -166,7 +166,7 @@ export class GameRoom {
       if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= 100) {
         player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
       }
-      const wantedTrailPoints = Math.min(MAX_TRAIL_POINTS, 12 + player.length);
+      const wantedTrailPoints = Math.min(MAX_TRAIL_POINTS, 12 + Math.floor(player.score / 5));
       player.trail.length = Math.min(player.trail.length, wantedTrailPoints);
 
       for (let i = 0; i < this.foods.length; i++) {
