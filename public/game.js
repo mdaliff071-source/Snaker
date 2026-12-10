@@ -27,6 +27,7 @@
   let pointerId = null;
   let sendTimer = null;
   let animationId = 0;
+  let lastDrawAt = 0;
 
   function resize() {
     const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
@@ -244,9 +245,11 @@
     }
   });
 
-  function draw() {
+  function draw(now = 0) {
     animationId = requestAnimationFrame(draw);
     if (game.hidden) return;
+    if (now - lastDrawAt < 33) return;
+    lastDrawAt = now;
 
     const me = snapshot.players.find(player => player.id === myId);
     const camX = me ? me.x : world.w / 2;
@@ -259,7 +262,8 @@
     ctx.scale(scale, scale);
 
     ctx.fillStyle = "#101827";
-    ctx.fillRect(0, 0, world.w, world.h);
+    ctx.fillRect(camX - innerWidth / (2 * scale), camY - innerHeight / (2 * scale),
+      innerWidth / scale, innerHeight / scale);
     // Round playable arena: five times the previous map diameter.
     ctx.save();
     ctx.beginPath();
@@ -267,11 +271,17 @@
     ctx.clip();
     ctx.strokeStyle = "#26354c";
     ctx.lineWidth = 1;
-    for (let x = 0; x <= world.w; x += 80) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, world.h); ctx.stroke();
+    const halfViewW = innerWidth / (2 * scale);
+    const halfViewH = innerHeight / (2 * scale);
+    const gridLeft = Math.max(0, Math.floor((camX - halfViewW) / 80) * 80);
+    const gridRight = Math.min(world.w, camX + halfViewW);
+    const gridTop = Math.max(0, Math.floor((camY - halfViewH) / 80) * 80);
+    const gridBottom = Math.min(world.h, camY + halfViewH);
+    for (let x = gridLeft; x <= gridRight; x += 80) {
+      ctx.beginPath(); ctx.moveTo(x, gridTop); ctx.lineTo(x, gridBottom); ctx.stroke();
     }
-    for (let y = 0; y <= world.h; y += 80) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(world.w, y); ctx.stroke();
+    for (let y = gridTop; y <= gridBottom; y += 80) {
+      ctx.beginPath(); ctx.moveTo(gridLeft, y); ctx.lineTo(gridRight, y); ctx.stroke();
     }
     ctx.restore();
     // Clip food and every snake to the circular arena boundary.
@@ -322,7 +332,7 @@
         ctx.strokeStyle = color;
         ctx.globalAlpha = isBoosting ? 0.42 + 0.32 * boostPulse : 0.22;
         ctx.shadowColor = color;
-        ctx.shadowBlur = Math.min(48, 8 + Math.sqrt(player.length || 1) * 1.5) * (isBoosting ? 2.8 + boostPulse * 2 : 1);
+        ctx.shadowBlur = Math.min(22, 5 + Math.sqrt(player.length || 1) * 0.8) * (isBoosting ? 1.8 + boostPulse : 1);
         ctx.lineWidth = (31 + Math.min(18, Math.sqrt(player.length || 1))) * bodyScale;
         ctx.stroke();
         ctx.restore();
@@ -332,7 +342,7 @@
         // A soft pool of shadow at the tail makes long bodies easier to see.
         const tail = player.trail[player.trail.length - 1];
         if (tail) {
-          const radius = Math.min(68, 17 + Math.sqrt(player.length || 1) * 2) * bodyScale;
+          const radius = Math.min(32, 10 + Math.sqrt(player.length || 1)) * bodyScale;
           const glow = ctx.createRadialGradient(tail[0], tail[1], 2, tail[0], tail[1], radius);
           glow.addColorStop(0, color + "55");
           glow.addColorStop(1, color + "00");
