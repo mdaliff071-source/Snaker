@@ -305,6 +305,21 @@
     minimapCtx.moveTo(cx, cy - radius);
     minimapCtx.lineTo(cx, cy + radius);
     minimapCtx.stroke();
+    // Food is drawn as visible colored dots instead of tiny square pixels.
+    for (const food of snapshot.foods || []) {
+      const fx = cx + (food.x - world.w / 2) * mapScale;
+      const fy = cy + (food.y - world.h / 2) * mapScale;
+      const dotRadius = food.dropped ? 3.6 : (food.multiplier > 1 ? 3.1 : 2.6);
+      minimapCtx.beginPath();
+      minimapCtx.arc(fx, fy, dotRadius, 0, Math.PI * 2);
+      minimapCtx.fillStyle = food.dropped ? "#ffd45a" : (food.color || "#ffcf4a");
+      minimapCtx.fill();
+      if (food.multiplier > 1 || food.dropped) {
+        minimapCtx.strokeStyle = "#fff4c2";
+        minimapCtx.lineWidth = 0.8;
+        minimapCtx.stroke();
+      }
+    }
     for (const player of players) {
       const trail = player.trail || [];
       if (trail.length > 1) {
