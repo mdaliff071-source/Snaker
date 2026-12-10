@@ -35,6 +35,8 @@
   let sendTimer = null;
   let animationId = 0;
   let lastDrawAt = 0;
+  const boostParticles = [];
+  let particleFrameAt = 0;
 
   function resize() {
     const dpr = 1; // Native CSS resolution is lighter for older phones.
@@ -305,21 +307,6 @@
     minimapCtx.moveTo(cx, cy - radius);
     minimapCtx.lineTo(cx, cy + radius);
     minimapCtx.stroke();
-    // Food is drawn as visible colored dots instead of tiny square pixels.
-    for (const food of snapshot.foods || []) {
-      const fx = cx + (food.x - world.w / 2) * mapScale;
-      const fy = cy + (food.y - world.h / 2) * mapScale;
-      const dotRadius = food.dropped ? 3.6 : (food.multiplier > 1 ? 3.1 : 2.6);
-      minimapCtx.beginPath();
-      minimapCtx.arc(fx, fy, dotRadius, 0, Math.PI * 2);
-      minimapCtx.fillStyle = food.dropped ? "#ffd45a" : (food.color || "#ffcf4a");
-      minimapCtx.fill();
-      if (food.multiplier > 1 || food.dropped) {
-        minimapCtx.strokeStyle = "#fff4c2";
-        minimapCtx.lineWidth = 0.8;
-        minimapCtx.stroke();
-      }
-    }
     for (const player of players) {
       const trail = player.trail || [];
       if (trail.length > 1) {
@@ -352,53 +339,112 @@
     minimapCtx.restore();
   }
 
+  function updateBoostParticles(now, players) {
+    const dt = Math.min(0.04, Math.max(0, (now - (particleFrameAt || now)) / 1000));
+    particleFrameAt = now;
+    for (const p of players) {
+      if (!p.boosting && !(p.id === myId && boosting)) continue;
+      const scale = Math.pow(Math.max(1, Number(p.scale) || 1), 0.45);
+      const backX = Math.cos(p.angle + Math.PI);
+      const backY = Math.sin(p.angle + Math.PI);
+      for (let i = 0; i < 2; i++) {
+        const spread = (Math.random() - 0.5) * 0.9;
+        const sideX = -Math.sin(p.angle) * spread;
+        const sideY = Math.cos(p.angle) * spread;
+        const speed = 55 + Math.random() * 100;
+        const life = 0.32 + Math.random() * 0.34;
+        boostParticles.push({
+          x: p.x + backX * 20 * scale + sideX * 12 * scale,
+          y: p.y + backY * 20 * scale + sideY * 12 * scale,
+          vx: backX * speed + sideX * 35,
+          vy: backY * speed + sideY * 35,
+          life, maxLife: life,
+          size: (2 + Math.random() * 3.5) * Math.min(2.5, scale),
+          color: Math.random() < 0.35 ? "#fff2b0" : (colors[p.skin] || "#52d9ef")
+        });
+      }
+    }
+    for (let i = boostParticles.length - 1; i >= 0; i--) {
+      const p = boostParticles[i];
+      p.life -= dt;
+      if (p.life <= 0) { boostParticles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= Math.pow(0.12, dt);
+      p.vy *= Math.pow(0.12, dt);
+      p.vy += 12 * dt;
+    }
+    if (boostParticles.length > 260) boostParticles.splice(0, boostParticles.length - 260);
+  }
+
+  function drawBoostParticles() {
+    for (const p of boostParticles) {
+      const fade = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = fade * 0.82;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (0.45 + fade * 0.55), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = fade * 0.28;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = p.size * 0.75;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function drawDeathEffects(now) {
     for (const effect of deathEffects) {
       const duration = Math.max(1, effect.until - effect.createdAt);
       const progress = Math.max(0, Math.min(1, (Date.now() - effect.createdAt) / duration));
       if (progress >= 1) continue;
-      const alpha = 1 - progress;
-      const size = Math.max(1, Number(effect.scale) || 1);
+      const fade = 1 - progress;
+      const scale = Math.max(1, Number(effect.scale) || 1);
       const color = colors[effect.skin] || colors.lime;
       const points = effect.trail || [[effect.x, effect.y]];
-      const stride = Math.max(1, Math.floor(points.length / 36));
-
-      // The body flashes, contracts, then bursts into glowing food-like particles.
       ctx.save();
-      ctx.globalAlpha = alpha * 0.72;
+      ctx.globalAlpha = fade * 0.52;
       ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(2, 23 * size * (1 - progress * 0.72));
+      ctx.lineWidth = Math.max(2, 21 * scale * (1 - progress * 0.8));
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
       for (let i = points.length - 1; i >= 0; i--) {
-        const p = points[i];
-        if (i === points.length - 1) ctx.moveTo(p[0], p[1]);
-        else ctx.lineTo(p[0], p[1]);
+        const point = points[i];
+        if (i === points.length - 1) ctx.moveTo(point[0], point[1]);
+        else ctx.lineTo(point[0], point[1]);
       }
       ctx.stroke();
 
-      for (let i = 0; i < points.length; i += stride) {
-        const p = points[i];
-        for (let particle = 0; particle < 3; particle++) {
-          const seed = i * 2.399 + particle * 2.094;
-          const travel = (18 + particle * 9 + (i % 5) * 3) * size * progress;
-          const px = p[0] + Math.cos(seed) * travel;
-          const py = p[1] + Math.sin(seed) * travel;
-          const particleRadius = Math.max(1.5, (3 + particle) * size * (1 - progress * 0.45));
-          ctx.globalAlpha = alpha * (0.8 - particle * 0.12);
-          ctx.fillStyle = particle === 0 ? "#fff2a8" : color;
-          ctx.beginPath();
-          ctx.arc(px, py, particleRadius, 0, Math.PI * 2);
-          ctx.fill();
-        }
+      const seedText = String(effect.id || effect.createdAt || "burst");
+      let seed = 0;
+      for (let i = 0; i < seedText.length; i++) seed = (seed * 31 + seedText.charCodeAt(i)) >>> 0;
+      const particleCount = 52;
+      for (let i = 0; i < particleCount; i++) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const randomA = seed / 4294967296;
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const randomB = seed / 4294967296;
+        const angle = (i / particleCount) * Math.PI * 2 + (randomA - 0.5) * 0.32;
+        const speed = (48 + randomB * 155) * Math.min(2.2, Math.sqrt(scale));
+        const travel = speed * (progress * (0.65 + progress * 0.35));
+        const px = effect.x + Math.cos(angle) * travel;
+        const py = effect.y + Math.sin(angle) * travel + 48 * progress * progress;
+        const radius = Math.max(0.7, (1.5 + randomA * 3.2) * Math.min(2, Math.sqrt(scale)) * (0.35 + fade * 0.65));
+        ctx.globalAlpha = fade * (0.5 + randomB * 0.45);
+        ctx.fillStyle = randomA > 0.78 ? "#fff5c2" : color;
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fill();
       }
-
-      ctx.globalAlpha = alpha * 0.7;
+      ctx.globalAlpha = fade * 0.45;
       ctx.strokeStyle = "#fff2a8";
-      ctx.lineWidth = Math.max(2, 5 * size * (1 - progress));
+      ctx.lineWidth = Math.max(1, 3.5 * scale * fade);
       ctx.beginPath();
-      ctx.arc(effect.x, effect.y, (12 + 105 * progress) * size, 0, Math.PI * 2);
+      ctx.arc(effect.x, effect.y, (10 + 115 * (1 - Math.pow(1 - progress, 2))) * scale, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -411,6 +457,7 @@
     lastDrawAt = now;
 
     const renderPlayers = getInterpolatedPlayers(now);
+    updateBoostParticles(now, renderPlayers);
     drawMinimap(renderPlayers);
     const me = renderPlayers.find(player => player.id === myId);
     const camX = me ? me.x : world.w / 2;
@@ -462,6 +509,7 @@
     ctx.shadowBlur = 0;
 
     drawDeathEffects(now);
+    drawBoostParticles();
 
     for (const food of snapshot.foods || []) {
       if (Math.abs(food.x - camX) > halfViewW + 40 || Math.abs(food.y - camY) > halfViewH + 40) continue;
