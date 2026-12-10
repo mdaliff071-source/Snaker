@@ -74,15 +74,21 @@ node bot.js wss://YOUR-WORKERS-DOMAIN.workers.dev/ws "Bot One" cyan
 Replace the URL with your deployed Workers domain. Stop the bot with `Ctrl+C`. Keep Termux open while the bot is playing.
 
 
-## Google sign-in and saved player profile
+## Firebase Google sign-in and saved player profile
 
-Google sign-in is optional. Guests can still play, but their profile is not saved. A signed-in player's display name, chosen snake skin, and best score are stored in the multiplayer Durable Object's persistent storage. The game does not store the Google email address. Sign in again after reopening the game to reconnect the profile.
+Google sign-in uses Firebase Authentication. Signed-in players have their display name, chosen snake skin, and best score saved in the Cloudflare Durable Object profile store, keyed by the Firebase user ID. The game does not store the user's email address. Guest play remains available but is not saved.
 
-### One-time Google setup
+### One-time Firebase setup
 
-1. In Google Cloud Console, create an OAuth client ID of type **Web application** and add your deployed game origin (for example, `https://snaker.mdaliff071.workers.dev`) to **Authorized JavaScript origins**.
-2. In Cloudflare, open the **snaker** Worker → **Settings** → **Variables and Secrets**.
-3. Add a plain-text variable named `GOOGLE_CLIENT_ID` with the Web application client ID value, then save and deploy.
-4. Retry the Cloudflare build/deploy. The Google button will appear when the client ID is configured.
+1. Create a Firebase project at https://console.firebase.google.com/ and add a **Web app** to it.
+2. In **Authentication → Sign-in method**, enable **Google** and choose a support email.
+3. In **Authentication → Settings → Authorized domains**, add your deployed Workers hostname (for example, `snaker.mdaliff071.workers.dev`).
+4. Copy the Web app configuration values: `apiKey`, `authDomain`, `projectId`, and `appId`.
+5. In Cloudflare, open the **snaker** Worker → **Settings** → **Variables and Secrets**. Add these variables:
+   - `FIREBASE_API_KEY`
+   - `FIREBASE_AUTH_DOMAIN`
+   - `FIREBASE_PROJECT_ID`
+   - `FIREBASE_APP_ID`
+6. Save and deploy, then retry the Cloudflare build.
 
-Never put a Google client secret in the website or GitHub repository. This setup uses the public Web client ID and verifies Google ID tokens on the Worker.
+The Firebase web configuration and API key are public client configuration values, not passwords. Never put a service-account private key or other private credential in the website or GitHub repository. The Worker verifies the Firebase ID token with Firebase before issuing a short-lived game ticket.
