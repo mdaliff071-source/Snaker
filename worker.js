@@ -4,8 +4,8 @@ const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
 const WORLD_RADIUS = 1800;
 const MAX_SCORE = 2147483648;
-const MAX_TRAIL_POINTS = 240;
-const FOOD_TOTAL = 100;
+const MAX_TRAIL_POINTS = 120;
+const FOOD_TOTAL = 70;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
 
@@ -124,7 +124,7 @@ export class GameRoom {
     this.lastUpdate = now;
     try {
       this.advanceWorld(dt);
-      if (now - this.lastBroadcast >= 120) {
+      if (now - this.lastBroadcast >= 150) {
         this.lastBroadcast = now;
         this.broadcast();
       }
