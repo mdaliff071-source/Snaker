@@ -280,7 +280,8 @@
     if (now - lastDrawAt < 16) return;
     lastDrawAt = now;
 
-    const me = snapshot.players.find(player => player.id === myId);
+    const renderPlayers = getInterpolatedPlayers(now);
+    const me = renderPlayers.find(player => player.id === myId);
     const camX = me ? me.x : world.w / 2;
     const camY = me ? me.y : world.h / 2;
     const scale = Math.min(innerWidth / 620, innerHeight / 760, 1.15);
