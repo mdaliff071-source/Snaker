@@ -313,7 +313,8 @@
           else minimapCtx.lineTo(x, y);
         }
         minimapCtx.strokeStyle = player.id === myId ? "#ff555d" : (colors[player.skin] || "#9be34d");
-        minimapCtx.lineWidth = player.id === myId ? 2.8 : 1.8;
+        const mapGrowth = Math.pow(Math.max(1, Number(player.scale) || 1), 0.35);
+        minimapCtx.lineWidth = Math.min(8, (player.id === myId ? 2.8 : 1.8) * mapGrowth);
         minimapCtx.lineCap = "round";
         minimapCtx.lineJoin = "round";
         minimapCtx.stroke();
@@ -481,15 +482,16 @@
         ctx.shadowBlur = 0;
         ctx.beginPath(); ctx.arc(player.x, player.y, (29 + boostPulse * 8) * bodyScale, 0, Math.PI * 2); ctx.fill();
         // Flickering speed streaks behind the moving snake.
+        const particleScale = Math.pow(bodyScale, 0.55);
         for (let spark = 0; spark < 7; spark++) {
           const phase = Date.now() / 75 + spark * 1.7;
-          const back = 22 + spark * 8 + Math.abs(Math.sin(phase)) * 13;
-          const side = Math.sin(phase * 1.3) * (8 + spark * 2);
+          const back = (22 + spark * 8 + Math.abs(Math.sin(phase)) * 13) * particleScale;
+          const side = Math.sin(phase * 1.3) * (8 + spark * 2) * particleScale;
           const sx = player.x - Math.cos(player.angle) * back - Math.sin(player.angle) * side;
           const sy = player.y - Math.sin(player.angle) * back + Math.cos(player.angle) * side;
           ctx.globalAlpha = 0.35 + 0.6 * Math.abs(Math.sin(phase));
           ctx.beginPath();
-          ctx.arc(sx, sy, (2 + (spark % 3)) * bodyScale, 0, Math.PI * 2);
+          ctx.arc(sx, sy, (2 + (spark % 3)) * particleScale, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
