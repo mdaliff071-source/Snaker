@@ -4,12 +4,6 @@
   const canvas = document.getElementById("world");
   const ctx = canvas.getContext("2d");
   const status = document.getElementById("status");
-  const accountStatus = document.getElementById("accountStatus");
-  let authTicket = null;
-  let signedInAccount = null;
-  let firebaseAuth = null;
-  let lastFirebaseUid = null;
-  let firebaseSignInBusy = false;
   const gameStatus = document.getElementById("gameStatus");
   const scoreBox = document.getElementById("score");
   const multiplierTimer = document.getElementById("multiplierTimer");
@@ -62,73 +56,6 @@
 
   document.getElementById("play").addEventListener("click", connect);
 
-  async function completeFirebaseSignIn(user) {
-    if (!user || (lastFirebaseUid === user.uid && authTicket)) return;
-    lastFirebaseUid = user.uid;
-    accountStatus.textContent = "Checking your Firebase account...";
-    try {
-      const idToken = await user.getIdToken();
-      const result = await fetch("/api/auth/firebase", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken })
-      });
-      const data = await result.json();
-      if (!result.ok || !data.ticket) throw new Error(data.error || "Firebase sign-in failed");
-      authTicket = data.ticket;
-      signedInAccount = data.account;
-      document.getElementById("playerName").value = data.account.name || "Player";
-      document.getElementById("skin").value = data.account.skin || "lime";
-      accountStatus.textContent = "Signed in · Best score: " + (data.account.bestScore || 0) +
-        " · Name, skin and best score save to your game profile.";
-    } catch (error) {
-      lastFirebaseUid = null;
-      accountStatus.textContent = error.message || "Sign-in failed. Please try again.";
-    }
-  }
-
-  const firebaseButton = document.getElementById("firebaseSignIn");
-  if (window.firebase && window.SNAKER_FIREBASE_CONFIG &&
-      window.SNAKER_FIREBASE_CONFIG.apiKey && window.SNAKER_FIREBASE_CONFIG.projectId) {
-    try {
-      if (!firebase.apps.length) firebase.initializeApp(window.SNAKER_FIREBASE_CONFIG);
-      firebaseAuth = firebase.auth();
-      const googleProvider = new firebase.auth.GoogleAuthProvider();
-      googleProvider.setCustomParameters({ prompt: "select_account" });
-
-      firebaseButton.addEventListener("click", async () => {
-        if (firebaseSignInBusy) return;
-        firebaseSignInBusy = true;
-        accountStatus.textContent = "Opening Google sign-in...";
-        try {
-          await firebaseAuth.signInWithRedirect(googleProvider);
-        } catch (error) {
-          firebaseSignInBusy = false;
-          accountStatus.textContent = error.message || "Could not open Google sign-in.";
-        }
-      });
-
-      firebaseAuth.getRedirectResult().catch(error => {
-        accountStatus.textContent = error.message || "Google sign-in did not finish.";
-      });
-      firebaseAuth.onAuthStateChanged(user => {
-        if (user) {
-          firebaseSignInBusy = false;
-          completeFirebaseSignIn(user);
-        } else {
-          authTicket = null;
-          signedInAccount = null;
-          lastFirebaseUid = null;
-        }
-      });
-    } catch (error) {
-      accountStatus.textContent = "Firebase setup error. Check your Firebase web app settings.";
-    }
-  } else {
-    firebaseButton.disabled = true;
-    firebaseButton.textContent = "Firebase setup needed";
-    accountStatus.textContent = "Add your Firebase web app settings in Cloudflare Worker variables first.";
-  }
   document.getElementById("exit").addEventListener("click", () => {
     stopSending();
     if (socket) socket.close(1000, "Returned to menu");
@@ -147,8 +74,7 @@
     const skin = document.getElementById("skin").value;
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const url = protocol + "//" + location.host + "/ws?name=" +
-      encodeURIComponent(name) + "&skin=" + encodeURIComponent(skin) +
-      (authTicket ? "&ticket=" + encodeURIComponent(authTicket) : "");
+      encodeURIComponent(name) + "&skin=" + encodeURIComponent(skin);
 
     status.textContent = "Connecting to the arena...";
     const nextSocket = new WebSocket(url);
@@ -158,12 +84,6 @@
       if (socket !== nextSocket) return;
       menu.hidden = true;
       game.hidden = false;
-      if (authTicket) {
-        authTicket = null;
-        gameStatus.textContent = "Signed in · progress saving";
-      } else if (!signedInAccount) {
-        gameStatus.textContent = "Guest game · progress not saved";
-      }
       gameStatus.textContent = "Connected";
       startSending();
     });
