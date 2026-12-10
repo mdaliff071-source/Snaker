@@ -248,7 +248,7 @@
   function draw(now = 0) {
     animationId = requestAnimationFrame(draw);
     if (game.hidden) return;
-    if (now - lastDrawAt < 33) return;
+    if (now - lastDrawAt < 16) return;
     lastDrawAt = now;
 
     const me = snapshot.players.find(player => player.id === myId);
