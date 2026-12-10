@@ -190,7 +190,7 @@ export class GameRoom {
           const points = Math.min(wantedPoints, Math.max(0, MAX_SCORE - player.score));
           player.score = Math.min(MAX_SCORE, player.score + points);
           // Each food adds one body segment, not its full score value.
-          player.length += 3;
+          player.length += 20;
           player.eatEffect = { text: points > 1 ? "+" + points : "+1", until: eatenAt + 900 };
           this.foods[i] = makeFood(player.x, player.y);
         }
