@@ -260,6 +260,11 @@
 
     ctx.fillStyle = "#101827";
     ctx.fillRect(0, 0, world.w, world.h);
+    // Round playable arena: five times the previous map diameter.
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(world.w / 2, world.h / 2, Math.min(world.w, world.h) / 2, 0, Math.PI * 2);
+    ctx.clip();
     ctx.strokeStyle = "#26354c";
     ctx.lineWidth = 1;
     for (let x = 0; x <= world.w; x += 80) {
@@ -268,6 +273,15 @@
     for (let y = 0; y <= world.h; y += 80) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(world.w, y); ctx.stroke();
     }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(world.w / 2, world.h / 2, Math.min(world.w, world.h) / 2 - 4, 0, Math.PI * 2);
+    ctx.strokeStyle = "#9bb7d8";
+    ctx.lineWidth = 10;
+    ctx.shadowColor = "#78a9e8";
+    ctx.shadowBlur = 22;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
 
     for (const food of snapshot.foods || []) {
       ctx.fillStyle = food.color;
