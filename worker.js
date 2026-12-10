@@ -29,7 +29,7 @@ function playersForFoodAnchor(sessions) {
 }
 
 function getPlayerScale(score) {
-  // Slow, smooth growth: a small score barely changes size; at the score cap scale reaches 4x.
+  // Slow, smooth growth: scale reaches 16x at the score cap.
   const progress = Math.max(0, Math.min(1, score / MAX_SCORE));
   return 1 + 7 * Math.pow(progress, 0.45);
 }
