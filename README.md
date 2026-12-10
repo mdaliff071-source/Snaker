@@ -50,3 +50,25 @@ Open the local URL printed by Wrangler, normally `http://localhost:8787`.
 - Touch steering, keyboard steering, fullscreen and player list.
 
 This is an early playable starter, not a finished commercial Snake.io clone. Test with two browser sessions after deployment.
+
+## Run the AI player from Termux
+
+The optional `bot.js` script joins your deployed game as a separate player and steers toward food, avoids nearby snake trails and the arena edge, and uses occasional boosts.
+
+In Termux:
+
+```bash
+pkg install nodejs-lts -y
+mkdir -p ~/snaker-bot
+cd ~/snaker-bot
+npm init -y
+npm install ws
+```
+
+Copy `bot.js` from this repository into `~/snaker-bot/bot.js`, then run:
+
+```bash
+node bot.js wss://YOUR-WORKERS-DOMAIN.workers.dev/ws "Bot One" cyan
+```
+
+Replace the URL with your deployed Workers domain. Stop the bot with `Ctrl+C`. Keep Termux open while the bot is playing.
