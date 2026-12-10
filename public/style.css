@@ -49,3 +49,6 @@ button:active{transform:scale(.98);filter:brightness(.94)}
 @media(max-height:520px){#minimapPanel{width:94px;bottom:82px;padding:5px}#minimap{width:82px;height:82px}}
 
 .account-box{margin:14px 0 4px;padding:12px;border:1px solid #405575;border-radius:14px;background:#0d172866;text-align:center}#googleSignIn{display:flex;justify-content:center;min-height:40px}#accountStatus{margin:8px 0 0;color:#a9bad1;font-size:11px;line-height:1.4}
+
+.google-signin{width:100%;min-height:44px;margin:0;background:#fff;color:#202124;border:1px solid #dadce0;border-radius:10px;font-weight:750;letter-spacing:0}
+.google-signin:disabled{opacity:.65;cursor:default}
