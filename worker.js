@@ -18,14 +18,15 @@ function makeFood() {
     r: 5 + Math.floor(Math.random() * 5),
     color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)],
     value: 1,
-    multiplier: (() => { const roll = Math.random(); return roll < 0.025 ? 10 : roll < 0.09 ? 5 : roll < 0.24 ? 2 : 1; })()
+    multiplier: (() => { const roll = Math.random(); return roll < 0.025 ? 10 : roll < 0.09 ? 5 : roll < 0.24 ? 2 : 1; })(),
+    expiresAt: Date.now() + 5 * 60 * 1000
   };
 }
 
 function getPlayerScale(score) {
   // Smooth growth: at the score cap, the 24px snake head reaches the 12,000px arena diameter.
   const progress = Math.max(0, Math.min(1, score / MAX_SCORE));
-  return 1 + 499 * progress;
+  return 1 + 499 * Math.pow(progress, 0.25);
 }
 
 function makePlayer(name, skin) {
@@ -131,10 +132,22 @@ export class GameRoom {
       const maxTurn = player.turnRate * dt;
       turn = Math.max(-maxTurn, Math.min(maxTurn, turn));
       player.angle = (player.angle + turn + Math.PI * 2) % (Math.PI * 2);
-      player.x = Math.max(12, Math.min(WORLD_W - 12,
-        player.x + Math.cos(player.angle) * player.speed * (player.boosting ? 2.5 : 1) * dt));
-      player.y = Math.max(12, Math.min(WORLD_H - 12,
-        player.y + Math.sin(player.angle) * player.speed * (player.boosting ? 1.85 : 1) * dt));
+      let nextX = player.x + Math.cos(player.angle) * player.speed * (player.boosting ? 2.5 : 1) * dt;
+      let nextY = player.y + Math.sin(player.angle) * player.speed * (player.boosting ? 2.5 : 1) * dt;
+      const offsetX = nextX - WORLD_CX;
+      const offsetY = nextY - WORLD_CY;
+      const distanceFromCenter = Math.hypot(offsetX, offsetY);
+      const safeRadius = WORLD_RADIUS - 24 * getPlayerScale(player.score);
+      if (distanceFromCenter > safeRadius) {
+        const ratio = safeRadius / distanceFromCenter;
+        nextX = WORLD_CX + offsetX * ratio;
+        nextY = WORLD_CY + offsetY * ratio;
+        player.targetAngle = Math.atan2(-offsetY, -offsetX);
+      }
+      player.x = nextX;
+      player.y = nextY;
+      player.score = Math.max(0, Math.min(MAX_SCORE, Math.floor(Number(player.score) || 0)));
+      this.foods = this.foods.filter(food => food.expiresAt > Date.now());
 
       player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
       player.trail.length = Math.min(player.trail.length, MAX_TRAIL_POINTS);
@@ -199,7 +212,8 @@ export class GameRoom {
               color: "#ffd45a",
               value,
               multiplier: 1,
-              dropped: true
+              dropped: true,
+              expiresAt: Date.now() + 5 * 60 * 1000
             });
           }
         }
@@ -232,7 +246,7 @@ export class GameRoom {
         y: player.y,
         angle: player.angle,
         length: player.length,
-        score: player.score,
+        score: Math.max(0, Math.min(MAX_SCORE, Math.floor(Number(player.score) || 0))),
         boosting: player.boosting,
         scale: getPlayerScale(player.score),
         activeMultiplier: player.multiplierUntil > Date.now() ? player.activeMultiplier : 1,
