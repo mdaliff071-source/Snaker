@@ -31,7 +31,7 @@ function playersForFoodAnchor(sessions) {
 function getPlayerScale(score) {
   // Slow, smooth growth: scale reaches 16x at the score cap.
   const progress = Math.max(0, Math.min(1, score / MAX_SCORE));
-  return 1 + 7 * Math.pow(progress, 0.45);
+  return 1 + 15 * Math.pow(progress, 0.45);
 }
 
 function makePlayer(name, skin) {
@@ -190,7 +190,7 @@ export class GameRoom {
           const points = Math.min(wantedPoints, Math.max(0, MAX_SCORE - player.score));
           player.score = Math.min(MAX_SCORE, player.score + points);
           // Each food adds one body segment, not its full score value.
-          player.length += 2;
+          player.length += 3;
           player.eatEffect = { text: points > 1 ? "+" + points : "+1", until: eatenAt + 900 };
           this.foods[i] = makeFood(player.x, player.y);
         }
