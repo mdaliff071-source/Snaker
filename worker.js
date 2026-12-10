@@ -1,8 +1,8 @@
-const WORLD_W = 3600;
-const WORLD_H = 3600;
+const WORLD_W = 5600;
+const WORLD_H = 5600;
 const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
-const WORLD_RADIUS = 1800;
+const WORLD_RADIUS = 2800;
 const MAX_SCORE = 1000000000000;
 const MAX_TRAIL_POINTS = 180;
 const FOOD_TOTAL = 70;
@@ -31,7 +31,7 @@ function playersForFoodAnchor(sessions) {
 function getPlayerScale(score) {
   // Slow, smooth growth: scale reaches 16x at the score cap.
   const progress = Math.max(0, Math.min(1, score / MAX_SCORE));
-  return 1 + 15 * Math.pow(progress, 0.45);
+  return 1 + 21 * Math.pow(progress, 0.45);
 }
 
 function makePlayer(name, skin) {
