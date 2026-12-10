@@ -40,5 +40,5 @@ button:active{transform:scale(.98);filter:brightness(.94)}
 #gameStatus{position:absolute;left:164px;bottom:32px;margin:0;color:#c8d4e6;font-size:11px;text-shadow:0 2px 5px #000}
 @media(max-height:520px){.panel{padding:18px}.subtitle{margin:8px 0 12px}label{margin:9px 0 5px}input,select{height:40px}.primary,.secondary{min-height:40px;margin-top:8px}.menu-foot{margin-top:8px}#steer{width:96px;height:96px}#steer span{width:34px;height:34px}}
 
-#boost{position:absolute;right:22px;bottom:26px;min-width:108px;min-height:58px;border:2px solid #ffe08a;border-radius:18px;background:linear-gradient(145deg,#ffcf4a,#ff8b38);color:#38200b;font-size:14px;font-weight:950;letter-spacing:1px;box-shadow:0 0 18px #ffb52e55,0 6px 18px #0006;touch-action:none;user-select:none;-webkit-user-select:none}
+#boost{position:absolute;z-index:30;pointer-events:auto;right:22px;bottom:26px;min-width:108px;min-height:58px;border:2px solid #ffe08a;border-radius:18px;background:linear-gradient(145deg,#ffcf4a,#ff8b38);color:#38200b;font-size:14px;font-weight:950;letter-spacing:1px;box-shadow:0 0 18px #ffb52e55,0 6px 18px #0006;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #boost.active{transform:scale(.94);filter:brightness(1.2);box-shadow:0 0 28px #ffd45a,0 0 55px #ff9b3866}
