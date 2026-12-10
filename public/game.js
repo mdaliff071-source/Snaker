@@ -354,26 +354,27 @@
       const boostPulse = isBoosting ? (0.35 + 0.65 * Math.abs(Math.sin(Date.now() / 42))) : 1;
       const bodyScale = Number.isFinite(player.scale) ? Math.max(1, player.scale) : 1;
       if (player.trail && player.trail.length > 1) {
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        player.trail.forEach((point, index) => {
-          if (index === 0) ctx.moveTo(point[0], point[1]);
-          else ctx.lineTo(point[0], point[1]);
-        });
-        // Soft shadow follows the full accumulated body length.
+        // Pixel-art worm: build the body from many square color tiles.
+        const tile = 22 * bodyScale;
+        const half = tile / 2;
         ctx.save();
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = isBoosting ? 0.42 + 0.32 * boostPulse : 0.22;
-        
-        ctx.shadowBlur = 0;
-        ctx.lineWidth = (31 + Math.min(18, Math.sqrt(player.length || 1))) * bodyScale;
-        ctx.stroke();
+        player.trail.forEach((point, index) => {
+          const x = point[0] - half;
+          const y = point[1] - half;
+          const fade = 0.72 + 0.28 * (index / Math.max(1, player.trail.length - 1));
+          ctx.globalAlpha = fade;
+          ctx.fillStyle = color;
+          ctx.fillRect(x, y, tile, tile);
+          ctx.globalAlpha = fade * 0.72;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(x + tile * 0.18, y + tile * 0.16, tile * 0.22, tile * 0.18);
+          ctx.fillRect(x + tile * 0.58, y + tile * 0.48, tile * 0.16, tile * 0.16);
+          ctx.globalAlpha = fade * 0.42;
+          ctx.fillStyle = "#102030";
+          ctx.fillRect(x + tile * 0.68, y + tile * 0.12, tile * 0.2, tile * 0.2);
+          ctx.fillRect(x + tile * 0.18, y + tile * 0.68, tile * 0.18, tile * 0.18);
+        });
         ctx.restore();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = (isBoosting ? 27 + boostPulse * 5 : 22) * bodyScale;
-        ctx.stroke();
-        // Skip per-frame tail gradients on low-end mobile GPUs.
       }
       if (isBoosting) {
         ctx.save();
