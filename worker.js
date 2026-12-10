@@ -1,8 +1,8 @@
-const WORLD_W = 5600;
-const WORLD_H = 5600;
+const WORLD_W = 11200;
+const WORLD_H = 11200;
 const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
-const WORLD_RADIUS = 2800;
+const WORLD_RADIUS = 5600;
 const MAX_SCORE = 1000000000000;
 const MAX_TRAIL_POINTS = 180;
 const FOOD_TOTAL = 70;
@@ -11,7 +11,7 @@ const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
 
 function makeFood(anchorX = WORLD_CX, anchorY = WORLD_CY) {
   const angle = Math.random() * Math.PI * 2;
-  const distance = Math.sqrt(Math.random()) * 360;
+  const distance = Math.sqrt(Math.random()) * 900;
   return {
     x: Math.max(WORLD_CX - WORLD_RADIUS + 20, Math.min(WORLD_CX + WORLD_RADIUS - 20, anchorX + Math.cos(angle) * distance)),
     y: Math.max(WORLD_CY - WORLD_RADIUS + 20, Math.min(WORLD_CY + WORLD_RADIUS - 20, anchorY + Math.sin(angle) * distance)),
