@@ -334,7 +334,7 @@ export class GameRoom {
   broadcast() {
     const message = JSON.stringify({
       type: "state",
-      players: Array.from(this.sessions.values(), ({ player }) => ({
+      players: [...Array.from(this.sessions.values(), ({ player }) => player), ...this.bots].map(player => ({
         id: player.id,
         name: player.name,
         skin: player.skin,
