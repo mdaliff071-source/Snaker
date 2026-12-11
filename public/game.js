@@ -333,12 +333,9 @@
       if (!old) return player;
       const mix = (a, b) => a + (b - a) * t;
       let angleDelta = ((player.angle - old.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      const trail = player.trail && old.trail
-        ? player.trail.map((point, i) => {
-            const before = old.trail[i] || point;
-            return [mix(before[0], point[0]), mix(before[1], point[1])];
-          })
-        : player.trail;
+      // Keep authoritative trail points together. Index-based interpolation
+      // shifts points when new head points are inserted and visually stretches the body.
+      const trail = player.trail;
       return {
         ...player,
         x: mix(old.x, player.x),
