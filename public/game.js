@@ -668,9 +668,6 @@
         ctx.restore();
       }
       // Rounded, shiny cartoon head with two large expressive eyes.
-      ctx.save();
-      ctx.translate(player.x, player.y);
-      ctx.rotate(player.angle);
       // Screen-up crown flames stay above the head instead of rotating to its side.
       {
         const score = Math.max(0, Number(player.score) || 0);
@@ -778,7 +775,6 @@
         ctx.globalAlpha = 1;
       }
     }
-    ctx.restore();
     ctx.beginPath();
     ctx.arc(world.w / 2, world.h / 2, Math.min(world.w, world.h) / 2 - 4, 0, Math.PI * 2);
     ctx.strokeStyle = "#9bb7d8";
