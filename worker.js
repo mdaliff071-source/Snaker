@@ -336,19 +336,39 @@ export class GameRoom {
         until: deathAt + Math.min(3600, 1200 + getPlayerScale(player.score) * 105)
       });
 
-      // Turn the dead snake's score into collectible food; total dropped value equals its score.
+      // Spread the dropped food along the dead snake's body, following its final direction.
       const totalValue = Math.max(0, Math.floor(player.score));
-      const dropCount = Math.min(60, totalValue);
+      const dropScale = getPlayerScale(player.score);
+      const bodyLength = Math.max(12, Number(player.length) || 12);
+      const dropCount = totalValue > 0
+        ? Math.min(240, totalValue, Math.max(8, Math.ceil(bodyLength * 0.7), Math.ceil(dropScale * 12)))
+        : 0;
       if (dropCount > 0) {
         const baseValue = Math.floor(totalValue / dropCount);
         let remainder = totalValue % dropCount;
+        const points = deathTrail.length > 1 ? deathTrail : [
+          [player.x, player.y],
+          [player.x - Math.cos(player.angle) * bodyLength * 12, player.y - Math.sin(player.angle) * bodyLength * 12]
+        ];
         for (let i = 0; i < dropCount; i++) {
           const value = baseValue + (remainder-- > 0 ? 1 : 0);
-          const angle = Math.random() * Math.PI * 2;
-          const distance = 18 + Math.random() * 85;
+          const t = dropCount === 1 ? 0 : i / (dropCount - 1);
+          const pointIndex = t * (points.length - 1);
+          const lower = Math.floor(pointIndex);
+          const upper = Math.min(points.length - 1, lower + 1);
+          const blend = pointIndex - lower;
+          const ax = points[lower][0], ay = points[lower][1];
+          const bx = points[upper][0], by = points[upper][1];
+          const dx = bx - ax, dy = by - ay;
+          const segmentLength = Math.hypot(dx, dy) || 1;
+          const scatter = Math.min(45, 10 + dropScale * 1.6);
+          const sideOffset = (Math.random() - 0.5) * scatter * 2;
+          const forwardOffset = (Math.random() - 0.5) * 12;
+          const x = ax + dx * blend + (-dy / segmentLength) * sideOffset + (dx / segmentLength) * forwardOffset;
+          const y = ay + dy * blend + (dx / segmentLength) * sideOffset + (dy / segmentLength) * forwardOffset;
           this.foods.push({
-            x: Math.max(WORLD_CX - WORLD_RADIUS + 12, Math.min(WORLD_CX + WORLD_RADIUS - 12, player.x + Math.cos(angle) * distance)),
-            y: Math.max(WORLD_CY - WORLD_RADIUS + 12, Math.min(WORLD_CY + WORLD_RADIUS - 12, player.y + Math.sin(angle) * distance)),
+            x: Math.max(WORLD_CX - WORLD_RADIUS + 12, Math.min(WORLD_CX + WORLD_RADIUS - 12, x)),
+            y: Math.max(WORLD_CY - WORLD_RADIUS + 12, Math.min(WORLD_CY + WORLD_RADIUS - 12, y)),
             r: Math.min(15, 5 + Math.sqrt(value) * 1.5),
             color: "#ffd45a",
             value,
