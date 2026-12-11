@@ -75,3 +75,16 @@ button:active{transform:scale(.98);filter:brightness(.94)}
   #gameStatus{left:50%;bottom:12px;transform:translateX(-50%);white-space:nowrap}
 }
 .quality-select{margin-top:8px}
+
+/* Pin leaderboard at the top center in portrait and landscape. */
+#leaderboard{
+  top:6px;
+  left:50%;
+  right:auto;
+  transform:translateX(-50%);
+  z-index:30;
+  width:min(42vw,190px);
+  max-width:190px;
+  max-height:30vh;
+  overflow-y:auto;
+}
