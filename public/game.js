@@ -71,15 +71,19 @@
     status.textContent = "Disconnected. Tap Play Online to reconnect.";
   }
 
-  // Optional locally hosted track. Add a licensed MP3 at public/audio/invisible.mp3.
+  // Locally hosted background music with a Settings toggle.
   const gameMusic = new Audio("/audio/invisible.mp3");
   gameMusic.loop = true;
   gameMusic.volume = 0.35;
   gameMusic.preload = "none";
+  let musicEnabled = localStorage.getItem("snakerMusicEnabled") !== "false";
+  const musicToggle = document.getElementById("musicToggle");
+  musicToggle.checked = musicEnabled;
 
   function startGameMusic() {
+    if (!musicEnabled) return;
     gameMusic.play().catch(() => {
-      // Browser autoplay restrictions or a missing audio file can prevent playback.
+      // Browser autoplay restrictions can prevent playback.
     });
   }
 
@@ -87,6 +91,22 @@
     gameMusic.pause();
     gameMusic.currentTime = 0;
   }
+
+  document.getElementById("settingsOpen").addEventListener("click", () => {
+    document.getElementById("settingsPanel").hidden = false;
+  });
+  document.getElementById("settingsClose").addEventListener("click", () => {
+    document.getElementById("settingsPanel").hidden = true;
+  });
+  document.getElementById("settingsPanel").addEventListener("click", event => {
+    if (event.target.id === "settingsPanel") event.currentTarget.hidden = true;
+  });
+  musicToggle.addEventListener("change", () => {
+    musicEnabled = musicToggle.checked;
+    localStorage.setItem("snakerMusicEnabled", String(musicEnabled));
+    if (musicEnabled && !game.hidden) startGameMusic();
+    else if (!musicEnabled) stopGameMusic();
+  });
 
   function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
