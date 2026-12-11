@@ -383,25 +383,20 @@
     particleFrameAt = now;
     for (const p of players) {
       if (!p.boosting && !(p.id === myId && boosting)) continue;
-      const scale = Math.pow(Math.max(1, Number(p.scale) || 1), 0.45);
-      const backX = Math.cos(p.angle + Math.PI);
-      const backY = Math.sin(p.angle + Math.PI);
-      for (let i = 0; i < 2; i++) {
-        const spread = (Math.random() - 0.5) * 0.9;
-        const sideX = -Math.sin(p.angle) * spread;
-        const sideY = Math.cos(p.angle) * spread;
-        const speed = 55 + Math.random() * 100;
-        const life = 0.32 + Math.random() * 0.34;
-        boostParticles.push({
-          x: p.x + backX * 20 * scale + sideX * 12 * scale,
-          y: p.y + backY * 20 * scale + sideY * 12 * scale,
-          vx: backX * speed + sideX * 35,
-          vy: backY * speed + sideY * 35,
-          life, maxLife: life,
-          size: (2 + Math.random() * 3.5) * Math.min(2.5, scale),
-          color: Math.random() < 0.35 ? "#fff2b0" : (colors[p.skin] || "#52d9ef")
-        });
-      }
+      const scale = Math.min(2.2, Math.pow(Math.max(1, Number(p.scale) || 1), 0.4));
+      const backX = -Math.cos(p.angle);
+      const backY = -Math.sin(p.angle);
+      const side = (Math.random() - 0.5) * 9 * scale;
+      const life = 0.22 + Math.random() * 0.16;
+      boostParticles.push({
+        x: p.x + backX * 20 * scale - Math.sin(p.angle) * side,
+        y: p.y + backY * 20 * scale + Math.cos(p.angle) * side,
+        vx: backX * (75 + Math.random() * 55),
+        vy: backY * (75 + Math.random() * 55),
+        life, maxLife: life,
+        size: (2 + Math.random() * 2) * scale,
+        color: Math.random() < 0.25 ? "#fff2b0" : (colors[p.skin] || "#52d9ef")
+      });
     }
     for (let i = boostParticles.length - 1; i >= 0; i--) {
       const p = boostParticles[i];
@@ -409,28 +404,20 @@
       if (p.life <= 0) { boostParticles.splice(i, 1); continue; }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= Math.pow(0.12, dt);
-      p.vy *= Math.pow(0.12, dt);
-      p.vy += 12 * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
     }
-    if (boostParticles.length > 260) boostParticles.splice(0, boostParticles.length - 260);
+    if (boostParticles.length > 90) boostParticles.splice(0, boostParticles.length - 90);
   }
 
   function drawBoostParticles() {
     for (const p of boostParticles) {
-      const fade = Math.max(0, p.life / p.maxLife);
-      ctx.globalAlpha = fade * 0.82;
+      const fade = p.life / p.maxLife;
+      ctx.globalAlpha = fade * 0.72;
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * (0.45 + fade * 0.55), 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.size * (0.5 + fade * 0.5), 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = fade * 0.28;
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = p.size * 0.75;
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045);
-      ctx.stroke();
     }
     ctx.globalAlpha = 1;
   }
@@ -688,7 +675,7 @@
           ctx.translate(spread, 0);
           ctx.globalAlpha = isBoosting ? 0.98 : 0.82;
           ctx.shadowColor = "#ff6418";
-          ctx.shadowBlur = (isBoosting ? 25 : 16) * flameScale;
+          ctx.shadowBlur = (isBoosting ? 12 : 8) * flameScale;
           const fire = ctx.createLinearGradient(0, -height, 0, 2 * flameScale);
           fire.addColorStop(0, "#fffbd0");
           fire.addColorStop(0.22, "#ffe15a");
