@@ -551,8 +551,25 @@
 
     for (const food of snapshot.foods || []) {
       if (Math.abs(food.x - camX) > halfViewW + 40 || Math.abs(food.y - camY) > halfViewH + 40) continue;
-      ctx.fillStyle = food.color;
-      ctx.beginPath(); ctx.arc(food.x, food.y, food.r, 0, Math.PI * 2); ctx.fill();
+      // Neon donut-style food with a bright outer ring and a dark center hole.
+      ctx.save();
+      ctx.shadowColor = food.color;
+      ctx.shadowBlur = Math.max(5, food.r * 1.15);
+      ctx.strokeStyle = food.color;
+      ctx.lineWidth = Math.max(3, food.r * 0.62);
+      ctx.beginPath();
+      ctx.arc(food.x, food.y, food.r * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#11162d";
+      ctx.beginPath();
+      ctx.arc(food.x, food.y, Math.max(1.5, food.r * 0.28), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.beginPath();
+      ctx.arc(food.x - food.r * 0.28, food.y - food.r * 0.42, Math.max(1, food.r * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
       if (food.dropped && food.value > 1) {
         ctx.fillStyle = "#fff3a6";
         ctx.font = "bold 11px system-ui";
