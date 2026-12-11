@@ -203,16 +203,31 @@ export class GameRoom {
         if (edgeDistance > WORLD_RADIUS - 700) {
           bot.targetAngle = Math.atan2(WORLD_CY - bot.y, WORLD_CX - bot.x);
         }
-        // Bots deliberately keep a wide berth from human players instead of hunting them.
+        // Smart defensive steering: keep collecting food, but sidestep an approaching human.
+        let bestDodge = null;
+        let closestThreat = 900;
         for (const human of humanPlayers) {
-          const dx = bot.x - human.x;
-          const dy = bot.y - human.y;
+          const dx = human.x - bot.x;
+          const dy = human.y - bot.y;
           const distance = Math.hypot(dx, dy);
-          if (distance < 1500) {
-            bot.targetAngle = Math.atan2(dy, dx);
-            break;
+          if (distance >= closestThreat) continue;
+          const towardHuman = Math.atan2(dy, dx);
+          let headingDiff = Math.atan2(Math.sin(towardHuman - bot.angle), Math.cos(towardHuman - bot.angle));
+          const humanTowardBot = Math.atan2(bot.y - human.y, bot.x - human.x);
+          const humanHeadingDiff = Math.atan2(Math.sin(humanTowardBot - human.angle), Math.cos(humanTowardBot - human.angle));
+          // Only react when the human is nearby and their heading points roughly toward this bot.
+          if (distance < 900 && Math.abs(headingDiff) < 1.15 && Math.abs(humanHeadingDiff) < 1.35) {
+            closestThreat = distance;
+            const foodHeading = target ? Math.atan2(target.y - bot.y, target.x - bot.x) : bot.angle;
+            const leftAngle = bot.angle - 0.95;
+            const rightAngle = bot.angle + 0.95;
+            const leftFoodDiff = Math.abs(Math.atan2(Math.sin(foodHeading - leftAngle), Math.cos(foodHeading - leftAngle)));
+            const rightFoodDiff = Math.abs(Math.atan2(Math.sin(foodHeading - rightAngle), Math.cos(foodHeading - rightAngle)));
+            // Pick a short side-step that still generally heads toward food, not a long retreat.
+            bestDodge = leftFoodDiff <= rightFoodDiff ? leftAngle : rightAngle;
           }
         }
+        if (bestDodge !== null) bot.targetAngle = bestDodge;
         bot.boosting = false;
       }
     }
