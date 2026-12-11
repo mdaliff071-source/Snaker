@@ -266,7 +266,7 @@ export class GameRoom {
         scale: getPlayerScale(player.score),
         trail: deathTrail,
         createdAt: deathAt,
-        until: deathAt + 950
+        until: deathAt + Math.min(2200, 950 + getPlayerScale(player.score) * 55)
       });
 
       // Turn the dead snake's score into collectible food; total dropped value equals its score.
