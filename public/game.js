@@ -671,49 +671,60 @@
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
-      // Score-based crown flames: always visible, with a stronger animated look while boosting.
+      // Screen-up crown flames stay above the head instead of rotating to its side.
       {
         const score = Math.max(0, Number(player.score) || 0);
         const flameCount = score >= 300000000 ? 4 : score >= 500000 ? 3 : score >= 5000 ? 2 : 1;
-        const flamePhase = now / (isBoosting ? 48 : 82);
-        const flameScale = Math.min(2.8, Math.max(0.85, bodyScale * 0.72));
+        const phase = now / (isBoosting ? 42 : 76);
+        const flameScale = Math.min(2.35, Math.max(0.8, bodyScale * 0.68));
         ctx.save();
+        ctx.translate(player.x, player.y - 17 * bodyScale);
         ctx.globalCompositeOperation = "lighter";
-        for (let flameIndex = 0; flameIndex < flameCount; flameIndex++) {
-          const spread = (flameIndex - (flameCount - 1) / 2) * 17 * flameScale;
-          const flicker = 0.78 + Math.sin(flamePhase + flameIndex * 1.65) * 0.19;
-          const lean = Math.sin(flamePhase * 0.7 + flameIndex) * 3 * flameScale;
-          const height = (31 + (flameIndex % 2) * 8 + (isBoosting ? 13 : 0)) * flameScale * flicker;
+        for (let i = 0; i < flameCount; i++) {
+          const spread = (i - (flameCount - 1) / 2) * 12 * flameScale;
+          const wave = Math.sin(phase + i * 1.9);
+          const height = (27 + (i % 2) * 7 + (isBoosting ? 15 : 0)) * flameScale *
+            (0.82 + 0.18 * Math.sin(phase * 1.35 + i));
           ctx.save();
-          ctx.translate(spread, -15 * flameScale);
-          ctx.globalAlpha = isBoosting ? 0.96 : 0.78;
-          ctx.shadowColor = "#ff6a16";
-          ctx.shadowBlur = (isBoosting ? 24 : 15) * flameScale;
-          const outer = ctx.createLinearGradient(0, -height, 0, 2 * flameScale);
-          outer.addColorStop(0, "#fff7b0");
-          outer.addColorStop(0.28, "#ffbd32");
-          outer.addColorStop(0.7, "#ff5a16");
-          outer.addColorStop(1, "#c91d13");
-          ctx.fillStyle = outer;
+          ctx.translate(spread, 0);
+          ctx.globalAlpha = isBoosting ? 0.98 : 0.82;
+          ctx.shadowColor = "#ff6418";
+          ctx.shadowBlur = (isBoosting ? 25 : 16) * flameScale;
+          const fire = ctx.createLinearGradient(0, -height, 0, 2 * flameScale);
+          fire.addColorStop(0, "#fffbd0");
+          fire.addColorStop(0.22, "#ffe15a");
+          fire.addColorStop(0.58, "#ff7a1a");
+          fire.addColorStop(1, "#d92312");
+          ctx.fillStyle = fire;
           ctx.beginPath();
-          ctx.moveTo(-7 * flameScale, 1 * flameScale);
-          ctx.quadraticCurveTo(-17 * flameScale + lean, -height * 0.45, lean, -height);
-          ctx.quadraticCurveTo(14 * flameScale + lean, -height * 0.62, 8 * flameScale, 1 * flameScale);
+          ctx.moveTo(-5.5 * flameScale, 2 * flameScale);
+          ctx.bezierCurveTo((-13 + wave * 3) * flameScale, -height * 0.35,
+            (7 + wave * 5) * flameScale, -height * 0.62,
+            wave * 4 * flameScale, -height);
+          ctx.bezierCurveTo((13 - wave * 2) * flameScale, -height * 0.58,
+            (10 + wave * 2) * flameScale, -height * 0.2,
+            5.5 * flameScale, 2 * flameScale);
           ctx.closePath();
           ctx.fill();
-          ctx.globalAlpha = 0.9;
+          ctx.globalAlpha = 0.92;
           ctx.shadowBlur = 8 * flameScale;
-          ctx.fillStyle = "#fff0a0";
+          ctx.fillStyle = "#fff4b0";
           ctx.beginPath();
-          ctx.moveTo(-3.5 * flameScale, 0);
-          ctx.quadraticCurveTo(-6 * flameScale + lean * 0.5, -height * 0.48, lean * 0.45, -height * 0.72);
-          ctx.quadraticCurveTo(7 * flameScale, -height * 0.38, 4 * flameScale, 0);
+          ctx.moveTo(-2.5 * flameScale, 1 * flameScale);
+          ctx.quadraticCurveTo((-4 + wave * 2) * flameScale, -height * 0.38,
+            wave * 2 * flameScale, -height * 0.72);
+          ctx.quadraticCurveTo(5 * flameScale, -height * 0.34,
+            2.5 * flameScale, 1 * flameScale);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
         }
         ctx.restore();
       }
+      // Head rendering follows the flames so their bases tuck behind the forehead.
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.angle);
       const headGradient = ctx.createRadialGradient(-5 * bodyScale, -9 * bodyScale, 2 * bodyScale, 0, 0, 23 * bodyScale);
       headGradient.addColorStop(0, "#baffff");
       headGradient.addColorStop(0.28, "#35e4ef");
