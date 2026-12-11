@@ -85,6 +85,14 @@ export class GameRoom {
     this.ctx = ctx;
     this.env = env;
     this.sessions = new Map();
+    this.bots = [];
+    const botNames = ["Bot Nova", "Bot Byte", "Bot Dash", "Bot Echo", "Bot Zed"];
+    for (const botName of botNames) {
+      const bot = makePlayer(botName, ["violet", "orange", "pink", "gold", "cyan"][this.bots.length]);
+      bot.isBot = true;
+      bot.nextThinkAt = 0;
+      this.bots.push(bot);
+    }
     this.foods = Array.from({ length: FOOD_TOTAL }, () => makeFood());
     this.deathEffects = [];
     this.lastUpdate = Date.now();
@@ -163,7 +171,26 @@ export class GameRoom {
       const anchor = playersForFoodAnchor(this.sessions);
       this.foods.push(makeFood(anchor.x, anchor.y));
     }
-    const players = Array.from(this.sessions.values(), item => item.player);
+    const players = [...Array.from(this.sessions.values(), item => item.player), ...this.bots];
+    for (const bot of this.bots) {
+      if (now >= bot.nextThinkAt) {
+        bot.nextThinkAt = now + 700 + Math.random() * 650;
+        let target = null;
+        let bestDistance = Infinity;
+        for (const food of this.foods) {
+          const dx = food.x - bot.x;
+          const dy = food.y - bot.y;
+          const distance = dx * dx + dy * dy;
+          if (distance < bestDistance) { bestDistance = distance; target = food; }
+        }
+        if (target) bot.targetAngle = Math.atan2(target.y - bot.y, target.x - bot.x);
+        const edgeDistance = Math.hypot(bot.x - WORLD_CX, bot.y - WORLD_CY);
+        if (edgeDistance > WORLD_RADIUS - 650) {
+          bot.targetAngle = Math.atan2(WORLD_CY - bot.y, WORLD_CX - bot.x);
+        }
+        bot.boosting = false;
+      }
+    }
     for (const player of players) {
       let turn = ((player.targetAngle - player.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       // Every snake turns more slowly as it grows; large snakes need wider turns.
