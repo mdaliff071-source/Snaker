@@ -74,11 +74,18 @@
     status.textContent = "Disconnected. Tap Play Online to reconnect.";
   }
 
-  // Locally hosted background music with a Settings toggle.
-  const gameMusic = new Audio("/audio/invisible.mp3");
-  gameMusic.loop = true;
+  // Playlist: play the two new tracks in order; invisible.mp3 is intentionally excluded.
+  const gameMusicTracks = ["/audio/colochi.mp3", "/audio/high-sky.mp3"];
+  const gameMusic = new Audio();
   gameMusic.volume = 0.35;
   gameMusic.preload = "none";
+  let currentMusicTrack = 0;
+  gameMusic.addEventListener("ended", () => {
+    if (!musicEnabled || game.hidden) return;
+    currentMusicTrack = (currentMusicTrack + 1) % gameMusicTracks.length;
+    gameMusic.src = gameMusicTracks[currentMusicTrack];
+    gameMusic.play().catch(() => {});
+  });
   let musicEnabled = localStorage.getItem("snakerMusicEnabled") !== "false";
   const qualitySelect = document.getElementById("qualitySelect");
   const qualityProfiles = {
@@ -101,6 +108,7 @@
 
   function startGameMusic() {
     if (!musicEnabled) return;
+    if (!gameMusic.src) gameMusic.src = gameMusicTracks[currentMusicTrack];
     gameMusic.play().catch(() => {
       // Browser autoplay restrictions can prevent playback.
     });
@@ -109,6 +117,8 @@
   function stopGameMusic() {
     gameMusic.pause();
     gameMusic.currentTime = 0;
+    currentMusicTrack = 0;
+    gameMusic.src = gameMusicTracks[currentMusicTrack];
   }
 
   document.getElementById("settingsOpen").addEventListener("click", () => {
