@@ -190,7 +190,9 @@ export class GameRoom {
         const dy = player.y - lastPoint[1];
         const distance = Math.hypot(dx, dy);
         const steps = Math.floor(distance / trailPointSpacing);
-        for (let step = 1; step <= steps; step++) {
+        // Insert from farthest to nearest. Because unshift() prepends,
+        // the newest point must finish at trail[0] (nearest to the head).
+        for (let step = steps; step >= 1; step--) {
           const ratio = Math.min(1, (step * trailPointSpacing) / distance);
           player.trail.unshift([
             Math.round((lastPoint[0] + dx * ratio) * 10) / 10,
