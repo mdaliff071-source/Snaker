@@ -23,21 +23,6 @@ function makeFood() {
   };
 }
 
-function findBotSpawn(otherBots, humanPlayers) {
-  for (let attempt = 0; attempt < 80; attempt++) {
-    const angle = Math.random() * Math.PI * 2;
-    const distance = 1400 + Math.sqrt(Math.random()) * (WORLD_RADIUS - 1900);
-    const x = WORLD_CX + Math.cos(angle) * distance;
-    const y = WORLD_CY + Math.sin(angle) * distance;
-    const clearOfHumans = humanPlayers.every(p => Math.hypot(p.x - x, p.y - y) > 1800);
-    const clearOfBots = otherBots.every(p => Math.hypot(p.x - x, p.y - y) > 1300);
-    if (clearOfHumans && clearOfBots) return { x, y };
-  }
-  const angle = Math.random() * Math.PI * 2;
-  const distance = WORLD_RADIUS - 500;
-  return { x: WORLD_CX + Math.cos(angle) * distance, y: WORLD_CY + Math.sin(angle) * distance };
-}
-
 function getPlayerScale(score) {
   // Slow, smooth growth: scale reaches 16x at the score cap.
   const progress = Math.max(0, Math.min(1, score / MAX_SCORE));
@@ -95,19 +80,6 @@ export class GameRoom {
     this.ctx = ctx;
     this.env = env;
     this.sessions = new Map();
-    this.bots = [];
-    const botNames = ["Bot Nova", "Bot Byte", "Bot Dash", "Bot Echo", "Bot Zed"];
-    for (const botName of botNames) {
-      const bot = makePlayer(botName, ["violet", "orange", "pink", "gold", "cyan"][this.bots.length]);
-      bot.isBot = true;
-      bot.nextThinkAt = 0;
-      const spawn = findBotSpawn(this.bots, []);
-      bot.x = spawn.x;
-      bot.y = spawn.y;
-      bot.angle = Math.random() * Math.PI * 2;
-      bot.targetAngle = bot.angle;
-      this.bots.push(bot);
-    }
     this.foods = Array.from({ length: FOOD_TOTAL }, () => makeFood());
     this.deathEffects = [];
     this.lastUpdate = Date.now();
@@ -185,52 +157,7 @@ export class GameRoom {
     while (this.foods.length < FOOD_TOTAL) {
       this.foods.push(makeFood());
     }
-    const humanPlayers = Array.from(this.sessions.values(), item => item.player);
-    const players = [...humanPlayers, ...this.bots];
-    for (const bot of this.bots) {
-      if (now >= bot.nextThinkAt) {
-        bot.nextThinkAt = now + 700 + Math.random() * 650;
-        let target = null;
-        let bestDistance = Infinity;
-        for (const food of this.foods) {
-          const dx = food.x - bot.x;
-          const dy = food.y - bot.y;
-          const distance = dx * dx + dy * dy;
-          if (distance < bestDistance) { bestDistance = distance; target = food; }
-        }
-        if (target) bot.targetAngle = Math.atan2(target.y - bot.y, target.x - bot.x);
-        const edgeDistance = Math.hypot(bot.x - WORLD_CX, bot.y - WORLD_CY);
-        if (edgeDistance > WORLD_RADIUS - 700) {
-          bot.targetAngle = Math.atan2(WORLD_CY - bot.y, WORLD_CX - bot.x);
-        }
-        // Smart defensive steering: keep collecting food, but sidestep an approaching human.
-        let bestDodge = null;
-        let closestThreat = 900;
-        for (const human of humanPlayers) {
-          const dx = human.x - bot.x;
-          const dy = human.y - bot.y;
-          const distance = Math.hypot(dx, dy);
-          if (distance >= closestThreat) continue;
-          const towardHuman = Math.atan2(dy, dx);
-          let headingDiff = Math.atan2(Math.sin(towardHuman - bot.angle), Math.cos(towardHuman - bot.angle));
-          const humanTowardBot = Math.atan2(bot.y - human.y, bot.x - human.x);
-          const humanHeadingDiff = Math.atan2(Math.sin(humanTowardBot - human.angle), Math.cos(humanTowardBot - human.angle));
-          // Only react when the human is nearby and their heading points roughly toward this bot.
-          if (distance < 900 && Math.abs(headingDiff) < 1.15 && Math.abs(humanHeadingDiff) < 1.35) {
-            closestThreat = distance;
-            const foodHeading = target ? Math.atan2(target.y - bot.y, target.x - bot.x) : bot.angle;
-            const leftAngle = bot.angle - 0.95;
-            const rightAngle = bot.angle + 0.95;
-            const leftFoodDiff = Math.abs(Math.atan2(Math.sin(foodHeading - leftAngle), Math.cos(foodHeading - leftAngle)));
-            const rightFoodDiff = Math.abs(Math.atan2(Math.sin(foodHeading - rightAngle), Math.cos(foodHeading - rightAngle)));
-            // Pick a short side-step that still generally heads toward food, not a long retreat.
-            bestDodge = leftFoodDiff <= rightFoodDiff ? leftAngle : rightAngle;
-          }
-        }
-        if (bestDodge !== null) bot.targetAngle = bestDodge;
-        bot.boosting = false;
-      }
-    }
+    const players = Array.from(this.sessions.values(), item => item.player);
     for (const player of players) {
       let turn = ((player.targetAngle - player.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       // Every snake turns more slowly as it grows; large snakes need wider turns.
@@ -378,14 +305,8 @@ export class GameRoom {
           });
         }
       }
-      if (player.isBot) {
-        const spawn = findBotSpawn(this.bots.filter(bot => bot.id !== player.id), humanPlayers);
-        player.x = spawn.x;
-        player.y = spawn.y;
-      } else {
-        player.x = WORLD_CX + (Math.random() - 0.5) * 900;
-        player.y = WORLD_CY + (Math.random() - 0.5) * 900;
-      }
+      player.x = WORLD_CX + (Math.random() - 0.5) * 900;
+      player.y = WORLD_CY + (Math.random() - 0.5) * 900;
       player.angle = Math.random() * Math.PI * 2;
       player.targetAngle = player.angle;
       player.score = 0;
@@ -400,7 +321,7 @@ export class GameRoom {
   broadcast() {
     const message = JSON.stringify({
       type: "state",
-      players: [...Array.from(this.sessions.values(), ({ player }) => player), ...this.bots].map(player => ({
+      players: Array.from(this.sessions.values(), ({ player }) => player).map(player => ({
         id: player.id,
         name: player.name,
         skin: player.skin,
