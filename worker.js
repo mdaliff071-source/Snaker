@@ -3,7 +3,6 @@ const WORLD_H = 11200;
 const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
 const WORLD_RADIUS = 5600;
-const MAX_SCORE = 1000000000000;
 const MAX_TRAIL_POINTS = 180;
 const FOOD_TOTAL = 824;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
@@ -24,9 +23,9 @@ function makeFood() {
 }
 
 function getPlayerScale(score) {
-  // Slow, smooth growth: scale reaches 16x at the score cap.
-  const progress = Math.max(0, Math.min(1, score / MAX_SCORE));
-  return 1 + 21 * Math.pow(progress, 0.45);
+  // Every tenfold score increase adds 20% scale: 1, 10, 100, 1000...
+  const safeScore = Math.max(1, Number(score) || 0);
+  return Math.pow(1.2, Math.log10(safeScore));
 }
 
 function distanceToSegmentSquared(px, py, ax, ay, bx, by) {
@@ -179,7 +178,7 @@ export class GameRoom {
       }
       player.x = nextX;
       player.y = nextY;
-      player.score = Math.max(0, Math.min(MAX_SCORE, Math.floor(Number(player.score) || 0)));
+      player.score = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(player.score) || 0)));
       const lastPoint = player.trail[0];
       const trailPointSpacing = 10 * getPlayerScale(player.score);
       if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= trailPointSpacing * trailPointSpacing) {
@@ -206,8 +205,8 @@ export class GameRoom {
           }
           const baseValue = Number.isFinite(food.value) ? Math.max(1, Math.floor(food.value)) : 1;
           const wantedPoints = baseValue * (player.multiplierUntil > eatenAt ? player.activeMultiplier : 1);
-          const points = Math.min(wantedPoints, Math.max(0, MAX_SCORE - player.score));
-          player.score = Math.min(MAX_SCORE, player.score + points);
+          const points = Math.min(wantedPoints, Number.MAX_SAFE_INTEGER - player.score);
+          player.score += points;
           // Each food adds one body segment, not its full score value.
           player.length += 20;
           player.eatEffect = { text: points > 1 ? "+" + points : "+1", until: eatenAt + 900 };
@@ -331,7 +330,7 @@ export class GameRoom {
         y: player.y,
         angle: player.angle,
         length: player.length,
-        score: Math.max(0, Math.min(MAX_SCORE, Math.floor(Number(player.score) || 0))),
+        score: Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(player.score) || 0))),
         boosting: player.boosting,
         scale: getPlayerScale(player.score),
         activeMultiplier: player.multiplierUntil > Date.now() ? player.activeMultiplier : 1,
