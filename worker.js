@@ -267,8 +267,10 @@ export class GameRoom {
       const totalValue = Math.max(0, Math.floor(player.score));
       const dropScale = getPlayerScale(player.score);
       const bodyLength = Math.max(12, Number(player.length) || 12);
+      // Base cap is 200 pieces; larger snakes earn a proportionally higher cap.
+      const scaleDropLimit = Math.min(1000, Math.ceil(200 * dropScale));
       const dropCount = totalValue > 0
-        ? Math.min(240, totalValue, Math.max(8, Math.ceil(bodyLength * 0.7), Math.ceil(dropScale * 12)))
+        ? Math.min(scaleDropLimit, totalValue, Math.max(8, Math.ceil(bodyLength * 0.7), Math.ceil(dropScale * 12)))
         : 0;
       if (dropCount > 0) {
         const baseValue = Math.floor(totalValue / dropCount);
@@ -296,7 +298,7 @@ export class GameRoom {
           this.foods.push({
             x: Math.max(WORLD_CX - WORLD_RADIUS + 12, Math.min(WORLD_CX + WORLD_RADIUS - 12, x)),
             y: Math.max(WORLD_CY - WORLD_RADIUS + 12, Math.min(WORLD_CY + WORLD_RADIUS - 12, y)),
-            r: Math.min(15, 5 + Math.sqrt(value) * 1.5),
+            r: Math.min(26, 4.5 + dropScale * 1.15 + Math.sqrt(value) * 0.45),
             color: "#ffd45a",
             value,
             multiplier: 1,
