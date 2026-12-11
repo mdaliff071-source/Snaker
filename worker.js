@@ -85,7 +85,7 @@ export class GameRoom {
     this.ctx = ctx;
     this.env = env;
     this.sessions = new Map();
-    this.foods = Array.from({ length: FOOD_TOTAL }, makeFood);
+    this.foods = Array.from({ length: FOOD_TOTAL }, () => makeFood());
     this.deathEffects = [];
     this.lastUpdate = Date.now();
     this.lastBroadcast = 0;
