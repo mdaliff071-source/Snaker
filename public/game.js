@@ -461,7 +461,7 @@
       const seedText = String(effect.id || effect.createdAt || "burst");
       let seed = 0;
       for (let i = 0; i < seedText.length; i++) seed = (seed * 31 + seedText.charCodeAt(i)) >>> 0;
-      const particleCount = Math.min(160, 52 + Math.floor(scale * 4));
+      const particleCount = Math.min(240, 64 + Math.floor(scale * 8));
       for (let i = 0; i < particleCount; i++) {
         seed = (seed * 1664525 + 1013904223) >>> 0;
         const randomA = seed / 4294967296;
@@ -479,11 +479,23 @@
         ctx.arc(px, py, radius, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = fade * 0.45;
+      // Layered shockwaves and a rotating halo make large-snake deaths feel heavier.
+      for (let ring = 0; ring < 3; ring++) {
+        const ringProgress = Math.max(0, Math.min(1, progress * 1.25 - ring * 0.16));
+        const ringRadius = (12 + ringProgress * (105 + ring * 24)) * scale;
+        ctx.globalAlpha = fade * (0.48 - ring * 0.1);
+        ctx.strokeStyle = ring === 0 ? "#fff5c2" : (ring === 1 ? "#ffb347" : color);
+        ctx.lineWidth = Math.max(1, (4 - ring) * scale * fade);
+        ctx.beginPath();
+        ctx.arc(effect.x, effect.y, ringRadius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = fade * 0.65;
       ctx.strokeStyle = "#fff2a8";
-      ctx.lineWidth = Math.max(1, 3.5 * scale * fade);
+      ctx.lineWidth = Math.max(1, 2.5 * scale * fade);
       ctx.beginPath();
-      ctx.arc(effect.x, effect.y, (10 + 115 * (1 - Math.pow(1 - progress, 2))) * scale, 0, Math.PI * 2);
+      ctx.arc(effect.x, effect.y, (10 + 135 * (1 - Math.pow(1 - progress, 2))) * scale,
+        progress * 2.8, progress * 2.8 + Math.PI * 1.55);
       ctx.stroke();
       ctx.restore();
     }
@@ -659,37 +671,47 @@
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
-      // Animated layered flame above the head while boost is active.
-      if (isBoosting) {
-        const flamePhase = now / 75;
-        const flameScale = bodyScale;
-        const flicker = 0.82 + Math.sin(flamePhase) * 0.16;
+      // Score-based crown flames: always visible, with a stronger animated look while boosting.
+      {
+        const score = Math.max(0, Number(player.score) || 0);
+        const flameCount = score >= 300000000 ? 4 : score >= 500000 ? 3 : score >= 5000 ? 2 : 1;
+        const flamePhase = now / (isBoosting ? 48 : 82);
+        const flameScale = Math.min(2.8, Math.max(0.85, bodyScale * 0.72));
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha = 0.72;
-        ctx.shadowColor = "#ff7a22";
-        ctx.shadowBlur = 18 * flameScale;
-        ctx.fillStyle = "#ff5b18";
-        ctx.beginPath();
-        ctx.moveTo(-10 * flameScale, -12 * flameScale);
-        ctx.quadraticCurveTo(-18 * flameScale, -34 * flameScale * flicker, -3 * flameScale, -48 * flameScale * flicker);
-        ctx.quadraticCurveTo(0, -39 * flameScale, 5 * flameScale, -53 * flameScale * flicker);
-        ctx.quadraticCurveTo(20 * flameScale, -32 * flameScale, 10 * flameScale, -12 * flameScale);
-        ctx.closePath();
-        ctx.fill();
-        ctx.shadowBlur = 8 * flameScale;
-        ctx.fillStyle = "#ffd34e";
-        ctx.beginPath();
-        ctx.moveTo(-5 * flameScale, -13 * flameScale);
-        ctx.quadraticCurveTo(-9 * flameScale, -29 * flameScale * flicker, 1 * flameScale, -39 * flameScale * flicker);
-        ctx.quadraticCurveTo(12 * flameScale, -25 * flameScale, 5 * flameScale, -13 * flameScale);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#fff4c2";
-        ctx.globalAlpha = 0.88;
-        ctx.beginPath();
-        ctx.ellipse(0, -15 * flameScale, 7 * flameScale, 4 * flameScale, 0, 0, Math.PI * 2);
-        ctx.fill();
+        for (let flameIndex = 0; flameIndex < flameCount; flameIndex++) {
+          const spread = (flameIndex - (flameCount - 1) / 2) * 17 * flameScale;
+          const flicker = 0.78 + Math.sin(flamePhase + flameIndex * 1.65) * 0.19;
+          const lean = Math.sin(flamePhase * 0.7 + flameIndex) * 3 * flameScale;
+          const height = (31 + (flameIndex % 2) * 8 + (isBoosting ? 13 : 0)) * flameScale * flicker;
+          ctx.save();
+          ctx.translate(spread, -15 * flameScale);
+          ctx.globalAlpha = isBoosting ? 0.96 : 0.78;
+          ctx.shadowColor = "#ff6a16";
+          ctx.shadowBlur = (isBoosting ? 24 : 15) * flameScale;
+          const outer = ctx.createLinearGradient(0, -height, 0, 2 * flameScale);
+          outer.addColorStop(0, "#fff7b0");
+          outer.addColorStop(0.28, "#ffbd32");
+          outer.addColorStop(0.7, "#ff5a16");
+          outer.addColorStop(1, "#c91d13");
+          ctx.fillStyle = outer;
+          ctx.beginPath();
+          ctx.moveTo(-7 * flameScale, 1 * flameScale);
+          ctx.quadraticCurveTo(-17 * flameScale + lean, -height * 0.45, lean, -height);
+          ctx.quadraticCurveTo(14 * flameScale + lean, -height * 0.62, 8 * flameScale, 1 * flameScale);
+          ctx.closePath();
+          ctx.fill();
+          ctx.globalAlpha = 0.9;
+          ctx.shadowBlur = 8 * flameScale;
+          ctx.fillStyle = "#fff0a0";
+          ctx.beginPath();
+          ctx.moveTo(-3.5 * flameScale, 0);
+          ctx.quadraticCurveTo(-6 * flameScale + lean * 0.5, -height * 0.48, lean * 0.45, -height * 0.72);
+          ctx.quadraticCurveTo(7 * flameScale, -height * 0.38, 4 * flameScale, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.restore();
       }
       const headGradient = ctx.createRadialGradient(-5 * bodyScale, -9 * bodyScale, 2 * bodyScale, 0, 0, 23 * bodyScale);
