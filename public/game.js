@@ -461,7 +461,7 @@
       const seedText = String(effect.id || effect.createdAt || "burst");
       let seed = 0;
       for (let i = 0; i < seedText.length; i++) seed = (seed * 31 + seedText.charCodeAt(i)) >>> 0;
-      const particleCount = 52;
+      const particleCount = Math.min(160, 52 + Math.floor(scale * 4));
       for (let i = 0; i < particleCount; i++) {
         seed = (seed * 1664525 + 1013904223) >>> 0;
         const randomA = seed / 4294967296;
@@ -659,6 +659,39 @@
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
+      // Animated layered flame above the head while boost is active.
+      if (isBoosting) {
+        const flamePhase = now / 75;
+        const flameScale = bodyScale;
+        const flicker = 0.82 + Math.sin(flamePhase) * 0.16;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.72;
+        ctx.shadowColor = "#ff7a22";
+        ctx.shadowBlur = 18 * flameScale;
+        ctx.fillStyle = "#ff5b18";
+        ctx.beginPath();
+        ctx.moveTo(-10 * flameScale, -12 * flameScale);
+        ctx.quadraticCurveTo(-18 * flameScale, -34 * flameScale * flicker, -3 * flameScale, -48 * flameScale * flicker);
+        ctx.quadraticCurveTo(0, -39 * flameScale, 5 * flameScale, -53 * flameScale * flicker);
+        ctx.quadraticCurveTo(20 * flameScale, -32 * flameScale, 10 * flameScale, -12 * flameScale);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 8 * flameScale;
+        ctx.fillStyle = "#ffd34e";
+        ctx.beginPath();
+        ctx.moveTo(-5 * flameScale, -13 * flameScale);
+        ctx.quadraticCurveTo(-9 * flameScale, -29 * flameScale * flicker, 1 * flameScale, -39 * flameScale * flicker);
+        ctx.quadraticCurveTo(12 * flameScale, -25 * flameScale, 5 * flameScale, -13 * flameScale);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#fff4c2";
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath();
+        ctx.ellipse(0, -15 * flameScale, 7 * flameScale, 4 * flameScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       const headGradient = ctx.createRadialGradient(-5 * bodyScale, -9 * bodyScale, 2 * bodyScale, 0, 0, 23 * bodyScale);
       headGradient.addColorStop(0, "#baffff");
       headGradient.addColorStop(0.28, "#35e4ef");
