@@ -675,7 +675,9 @@
         const phase = now / (isBoosting ? 42 : 76);
         const flameScale = Math.min(2.35, Math.max(0.8, bodyScale * 0.68));
         ctx.save();
-        ctx.translate(player.x, player.y - 17 * bodyScale);
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.angle - Math.PI / 2);
+        ctx.translate(0, -17 * bodyScale);
         ctx.globalCompositeOperation = "lighter";
         for (let i = 0; i < flameCount; i++) {
           const spread = (i - (flameCount - 1) / 2) * 12 * flameScale;
@@ -775,6 +777,7 @@
         ctx.globalAlpha = 1;
       }
     }
+    ctx.restore(); // Release the arena clip before drawing its border.
     ctx.beginPath();
     ctx.arc(world.w / 2, world.h / 2, Math.min(world.w, world.h) / 2 - 4, 0, Math.PI * 2);
     ctx.strokeStyle = "#9bb7d8";
