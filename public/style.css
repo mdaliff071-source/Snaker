@@ -55,3 +55,23 @@ button:active{transform:scale(.98);filter:brightness(.94)}
 .setting-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0;padding:14px 12px;border:1px solid #435775;border-radius:12px;background:#0d1728;color:#eaf1fb;font-size:14px;letter-spacing:0}
 .setting-row input{width:22px;height:22px;accent-color:#9be77b}
 .settings-card .primary{margin-top:18px}
+
+/* Keep HUD panels separated on rotated / landscape phone screens. */
+#leaderboard{z-index:12;max-height:min(38vh,260px);overflow-y:auto;overscroll-behavior:contain}
+#minimapPanel{z-index:11}
+@media (orientation:landscape) and (max-height:600px){
+  #hud{top:7px;left:9px;right:9px}
+  .hud-chip{min-width:88px;padding:6px 9px}
+  #score{font-size:19px}
+  #leaderboard{top:58px;left:50%;right:auto;transform:translateX(-50%);width:min(42vw,190px);max-height:72px;padding:6px 9px;font-size:9px}
+  #leaderboard b{font-size:8px}
+  #playerList{display:flex;flex-wrap:wrap;gap:0 10px;margin:3px 0 0;padding-left:15px}
+  #playerList li{padding:1px 0;white-space:nowrap}
+  #minimapPanel{right:9px;bottom:78px;width:88px;padding:4px}
+  #minimap{width:78px;height:78px}
+  #steer{left:10px;bottom:9px;width:82px;height:82px}
+  #steer span{width:31px;height:31px}
+  #boost{right:10px;bottom:9px;min-width:88px;min-height:46px;font-size:12px}
+  #gameStatus{left:50%;bottom:12px;transform:translateX(-50%);white-space:nowrap}
+}
+.quality-select{margin-top:8px}
