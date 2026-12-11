@@ -581,35 +581,36 @@
 
     for (const food of snapshot.foods || []) {
       if (Math.abs(food.x - camX) > halfViewW + 40 || Math.abs(food.y - camY) > halfViewH + 40) continue;
-      // Neon donut-style food with a bright outer ring and a dark center hole.
+      // Donuts grow with the local snake using the exact same scale multiplier.
+      const donutRadius = food.r * playerScale;
       ctx.save();
       ctx.shadowColor = food.color;
-      ctx.shadowBlur = Math.max(5, food.r * 1.15);
+      ctx.shadowBlur = 0;
       ctx.strokeStyle = food.color;
-      ctx.lineWidth = Math.max(3, food.r * 0.62);
+      ctx.lineWidth = Math.max(3, donutRadius * 0.62);
       ctx.beginPath();
-      ctx.arc(food.x, food.y, food.r * 0.72, 0, Math.PI * 2);
+      ctx.arc(food.x, food.y, donutRadius * 0.72, 0, Math.PI * 2);
       ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.fillStyle = "#11162d";
       ctx.beginPath();
-      ctx.arc(food.x, food.y, Math.max(1.5, food.r * 0.28), 0, Math.PI * 2);
+      ctx.arc(food.x, food.y, Math.max(1.5, donutRadius * 0.28), 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "rgba(255,255,255,0.9)";
       ctx.beginPath();
-      ctx.arc(food.x - food.r * 0.28, food.y - food.r * 0.42, Math.max(1, food.r * 0.12), 0, Math.PI * 2);
+      ctx.arc(food.x - donutRadius * 0.28, food.y - donutRadius * 0.42, Math.max(1, donutRadius * 0.12), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       if (food.dropped && food.value > 1) {
         ctx.fillStyle = "#fff3a6";
         ctx.font = "bold 11px system-ui";
         ctx.textAlign = "center";
-        ctx.fillText("+" + food.value, food.x, food.y - food.r - 7);
+        ctx.fillText("+" + food.value, food.x, food.y - donutRadius - 7);
       } else if (food.multiplier > 1) {
         ctx.fillStyle = "#fff3a6";
         ctx.font = "bold 10px system-ui";
         ctx.textAlign = "center";
-        ctx.fillText("×" + food.multiplier, food.x, food.y - food.r - 7);
+        ctx.fillText("×" + food.multiplier, food.x, food.y - donutRadius - 7);
       }
     }
 
@@ -720,7 +721,7 @@
           ctx.translate(spread, 0);
           ctx.globalAlpha = 0.48 + 0.22 * Math.abs(wave);
           ctx.shadowColor = "#35e5c5";
-          ctx.shadowBlur = 7 * gasScale;
+          ctx.shadowBlur = 0;
           const gasGradient = ctx.createLinearGradient(0, -height, 0, 2 * gasScale);
           gasGradient.addColorStop(0, "rgba(115,255,230,0)");
           gasGradient.addColorStop(0.35, "#a5fff0");
@@ -749,7 +750,7 @@
       headGradient.addColorStop(0.72, "#0db7ca");
       headGradient.addColorStop(1, "#087d91");
       ctx.shadowColor = "#52eaff";
-      ctx.shadowBlur = 13 * bodyScale;
+      ctx.shadowBlur = 0;
       ctx.fillStyle = "#075d70";
       ctx.beginPath();
       ctx.ellipse(0, 0, 18 * bodyScale, 21 * bodyScale, 0, 0, Math.PI * 2);
