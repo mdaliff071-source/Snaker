@@ -60,7 +60,7 @@
 
   document.getElementById("exit").addEventListener("click", () => {
     stopSending();
-    removeHopeMusicButton();
+    stopGameMusic();
     if (socket) socket.close(1000, "Returned to menu");
     else showMenu();
   });
@@ -71,28 +71,26 @@
     status.textContent = "Disconnected. Tap Play Online to reconnect.";
   }
 
-  function addHopeMusicButton() {
-    if (document.getElementById("hopeMusicButton")) return;
-    const button = document.createElement("button");
-    button.id = "hopeMusicButton";
-    button.type = "button";
-    button.textContent = "🎵 Hope";
-    button.setAttribute("aria-label", "Open Tobu Hope on YouTube");
-    button.style.cssText = "position:fixed;z-index:40;left:12px;top:78px;min-height:38px;padding:0 13px;border:1px solid #7188a8;border-radius:11px;background:#152239ed;color:#fff;font:800 12px system-ui;box-shadow:0 4px 14px #0007;";
-    button.addEventListener("click", () => {
-      window.open("https://www.youtube.com/watch?v=Y1Z3Q3O7IRE", "_blank", "noopener");
+  // Optional locally hosted track. Add a licensed MP3 at public/audio/invisible.mp3.
+  const gameMusic = new Audio("/audio/invisible.mp3");
+  gameMusic.loop = true;
+  gameMusic.volume = 0.35;
+  gameMusic.preload = "none";
+
+  function startGameMusic() {
+    gameMusic.play().catch(() => {
+      // Browser autoplay restrictions or a missing audio file can prevent playback.
     });
-    game.appendChild(button);
   }
 
-  function removeHopeMusicButton() {
-    const button = document.getElementById("hopeMusicButton");
-    if (button) button.remove();
+  function stopGameMusic() {
+    gameMusic.pause();
+    gameMusic.currentTime = 0;
   }
 
   function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
-    addHopeMusicButton();
+    startGameMusic();
     const name = document.getElementById("playerName").value.trim() || "Player";
     const skin = document.getElementById("skin").value;
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -709,6 +707,7 @@
   draw();
   window.addEventListener("pagehide", () => {
     stopSending();
+    stopGameMusic();
     if (socket) socket.close();
     if (animationId) cancelAnimationFrame(animationId);
   });
