@@ -9,12 +9,12 @@ const FOOD_TOTAL = 70;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
 
-function makeFood(anchorX = WORLD_CX, anchorY = WORLD_CY) {
+function makeFood() {
   const angle = Math.random() * Math.PI * 2;
-  const distance = Math.sqrt(Math.random()) * 900;
+  const distance = Math.sqrt(Math.random()) * (WORLD_RADIUS - 180);
   return {
-    x: Math.max(WORLD_CX - WORLD_RADIUS + 20, Math.min(WORLD_CX + WORLD_RADIUS - 20, anchorX + Math.cos(angle) * distance)),
-    y: Math.max(WORLD_CY - WORLD_RADIUS + 20, Math.min(WORLD_CY + WORLD_RADIUS - 20, anchorY + Math.sin(angle) * distance)),
+    x: WORLD_CX + Math.cos(angle) * distance,
+    y: WORLD_CY + Math.sin(angle) * distance,
     r: 5 + Math.floor(Math.random() * 5),
     color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)],
     value: 1,
@@ -23,9 +23,19 @@ function makeFood(anchorX = WORLD_CX, anchorY = WORLD_CY) {
   };
 }
 
-function playersForFoodAnchor(sessions) {
-  const first = sessions.values().next().value?.player;
-  return first ? { x: first.x, y: first.y } : { x: WORLD_CX, y: WORLD_CY };
+function findBotSpawn(otherBots, humanPlayers) {
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const angle = Math.random() * Math.PI * 2;
+    const distance = 1400 + Math.sqrt(Math.random()) * (WORLD_RADIUS - 1900);
+    const x = WORLD_CX + Math.cos(angle) * distance;
+    const y = WORLD_CY + Math.sin(angle) * distance;
+    const clearOfHumans = humanPlayers.every(p => Math.hypot(p.x - x, p.y - y) > 1800);
+    const clearOfBots = otherBots.every(p => Math.hypot(p.x - x, p.y - y) > 1300);
+    if (clearOfHumans && clearOfBots) return { x, y };
+  }
+  const angle = Math.random() * Math.PI * 2;
+  const distance = WORLD_RADIUS - 500;
+  return { x: WORLD_CX + Math.cos(angle) * distance, y: WORLD_CY + Math.sin(angle) * distance };
 }
 
 function getPlayerScale(score) {
@@ -91,6 +101,11 @@ export class GameRoom {
       const bot = makePlayer(botName, ["violet", "orange", "pink", "gold", "cyan"][this.bots.length]);
       bot.isBot = true;
       bot.nextThinkAt = 0;
+      const spawn = findBotSpawn(this.bots, []);
+      bot.x = spawn.x;
+      bot.y = spawn.y;
+      bot.angle = Math.random() * Math.PI * 2;
+      bot.targetAngle = bot.angle;
       this.bots.push(bot);
     }
     this.foods = Array.from({ length: FOOD_TOTAL }, () => makeFood());
@@ -168,10 +183,10 @@ export class GameRoom {
     const now = Date.now();
     this.foods = this.foods.filter(food => food.expiresAt > now);
     while (this.foods.length < FOOD_TOTAL) {
-      const anchor = playersForFoodAnchor(this.sessions);
-      this.foods.push(makeFood(anchor.x, anchor.y));
+      this.foods.push(makeFood());
     }
-    const players = [...Array.from(this.sessions.values(), item => item.player), ...this.bots];
+    const humanPlayers = Array.from(this.sessions.values(), item => item.player);
+    const players = [...humanPlayers, ...this.bots];
     for (const bot of this.bots) {
       if (now >= bot.nextThinkAt) {
         bot.nextThinkAt = now + 700 + Math.random() * 650;
@@ -185,8 +200,18 @@ export class GameRoom {
         }
         if (target) bot.targetAngle = Math.atan2(target.y - bot.y, target.x - bot.x);
         const edgeDistance = Math.hypot(bot.x - WORLD_CX, bot.y - WORLD_CY);
-        if (edgeDistance > WORLD_RADIUS - 650) {
+        if (edgeDistance > WORLD_RADIUS - 700) {
           bot.targetAngle = Math.atan2(WORLD_CY - bot.y, WORLD_CX - bot.x);
+        }
+        // Bots deliberately keep a wide berth from human players instead of hunting them.
+        for (const human of humanPlayers) {
+          const dx = bot.x - human.x;
+          const dy = bot.y - human.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance < 1500) {
+            bot.targetAngle = Math.atan2(dy, dx);
+            break;
+          }
         }
         bot.boosting = false;
       }
@@ -318,8 +343,14 @@ export class GameRoom {
           });
         }
       }
-      player.x = WORLD_CX + (Math.random() - 0.5) * 900;
-      player.y = WORLD_CY + (Math.random() - 0.5) * 900;
+      if (player.isBot) {
+        const spawn = findBotSpawn(this.bots.filter(bot => bot.id !== player.id), humanPlayers);
+        player.x = spawn.x;
+        player.y = spawn.y;
+      } else {
+        player.x = WORLD_CX + (Math.random() - 0.5) * 900;
+        player.y = WORLD_CY + (Math.random() - 0.5) * 900;
+      }
       player.angle = Math.random() * Math.PI * 2;
       player.targetAngle = player.angle;
       player.score = 0;
