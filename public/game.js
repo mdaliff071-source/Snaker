@@ -39,12 +39,15 @@
   let particleFrameAt = 0;
 
   function resize() {
-    const dpr = 1; // Native CSS resolution is lighter for older phones.
+    const dpr = Math.min(1, window.devicePixelRatio || 1);
     canvas.width = Math.floor(innerWidth * dpr);
     canvas.height = Math.floor(innerHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    minimapCanvas.width = 140;
+    minimapCanvas.height = 140;
   }
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", resize, { passive: true });
+  window.addEventListener("orientationchange", () => requestAnimationFrame(resize), { passive: true });
   resize();
 
   document.getElementById("full").addEventListener("click", async () => {
@@ -77,6 +80,22 @@
   gameMusic.volume = 0.35;
   gameMusic.preload = "none";
   let musicEnabled = localStorage.getItem("snakerMusicEnabled") !== "false";
+  const qualitySelect = document.getElementById("qualitySelect");
+  const qualityProfiles = {
+    low: { frameMs: 33, maxParticles: 12, particleChance: 0.2, bodyStep: 4, boostSparks: 3, gasCount: 1 },
+    medium: { frameMs: 22, maxParticles: 36, particleChance: 0.55, bodyStep: 3, boostSparks: 5, gasCount: 2 },
+    high: { frameMs: 16, maxParticles: 90, particleChance: 1, bodyStep: 2, boostSparks: 7, gasCount: 4 }
+  };
+  let graphicsQuality = localStorage.getItem("snakerGraphicsQuality") || "medium";
+  if (!qualityProfiles[graphicsQuality]) graphicsQuality = "medium";
+  qualitySelect.value = graphicsQuality;
+  let quality = qualityProfiles[graphicsQuality];
+  qualitySelect.addEventListener("change", () => {
+    graphicsQuality = qualitySelect.value;
+    quality = qualityProfiles[graphicsQuality] || qualityProfiles.medium;
+    localStorage.setItem("snakerGraphicsQuality", graphicsQuality);
+    boostParticles.length = Math.min(boostParticles.length, quality.maxParticles);
+  });
   const musicToggle = document.getElementById("musicToggle");
   musicToggle.checked = musicEnabled;
 
@@ -386,6 +405,7 @@
       const scale = Math.min(2.2, Math.pow(Math.max(1, Number(p.scale) || 1), 0.4));
       const backX = -Math.cos(p.angle);
       const backY = -Math.sin(p.angle);
+      if (Math.random() > quality.particleChance) continue;
       const side = (Math.random() - 0.5) * 9 * scale;
       const life = 0.22 + Math.random() * 0.16;
       boostParticles.push({
@@ -395,7 +415,7 @@
         vy: backY * (75 + Math.random() * 55),
         life, maxLife: life,
         size: (2 + Math.random() * 2) * scale,
-        color: Math.random() < 0.25 ? "#fff2b0" : (colors[p.skin] || "#52d9ef")
+        color: Math.random() < 0.5 ? "#83ffe5" : "#27cbbd"
       });
     }
     for (let i = boostParticles.length - 1; i >= 0; i--) {
@@ -407,7 +427,7 @@
       p.vx *= 0.94;
       p.vy *= 0.94;
     }
-    if (boostParticles.length > 90) boostParticles.splice(0, boostParticles.length - 90);
+    if (boostParticles.length > quality.maxParticles) boostParticles.splice(0, boostParticles.length - quality.maxParticles);
   }
 
   function drawBoostParticles() {
@@ -491,7 +511,7 @@
   function draw(now = 0) {
     animationId = requestAnimationFrame(draw);
     if (game.hidden) return;
-    if (now - lastDrawAt < 16) return;
+    if (now - lastDrawAt < quality.frameMs) return;
     lastDrawAt = now;
 
     const renderPlayers = getInterpolatedPlayers(now);
@@ -632,7 +652,7 @@
         ctx.stroke();
         // Overlapping PNG texture stamps add color detail without a segmented/pakora silhouette.
         if (wormSegment.complete && wormSegment.naturalWidth) {
-          const step = 2;
+          const step = quality.bodyStep;
           const stampLength = 42 * bodyScale;
           const stampWidth = 23 * bodyScale;
           for (let i = points.length - 2; i >= 1; i -= step) {
@@ -658,7 +678,7 @@
         ctx.beginPath(); ctx.arc(player.x, player.y, (29 + boostPulse * 8) * bodyScale, 0, Math.PI * 2); ctx.fill();
         // Flickering speed streaks behind the moving snake.
         const particleScale = Math.pow(bodyScale, 0.55);
-        for (let spark = 0; spark < 7; spark++) {
+        for (let spark = 0; spark < quality.boostSparks; spark++) {
           const phase = Date.now() / 75 + spark * 1.7;
           const back = (22 + spark * 8 + Math.abs(Math.sin(phase)) * 13) * particleScale;
           const side = Math.sin(phase * 1.3) * (8 + spark * 2) * particleScale;
@@ -672,59 +692,44 @@
         ctx.restore();
       }
       // Rounded, shiny cartoon head with two large expressive eyes.
-      // Screen-up crown flames stay above the head instead of rotating to its side.
-      {
-        const score = Math.max(0, Number(player.score) || 0);
-        const flameCount = score >= 300000000 ? 4 : score >= 500000 ? 3 : score >= 5000 ? 2 : 1;
-        const phase = now / (isBoosting ? 42 : 76);
-        const flameScale = Math.min(2.35, Math.max(0.8, bodyScale * 0.68));
+      // Cool cyan gas jets appear only while boosting; no yellow fire.
+      if (isBoosting) {
+        const gasCount = quality.gasCount;
+        const phase = now / 48;
+        const gasScale = Math.min(2.2, Math.max(0.8, bodyScale * 0.62));
         ctx.save();
         ctx.translate(player.x, player.y);
         ctx.rotate(player.angle - Math.PI / 2);
         ctx.translate(0, -17 * bodyScale);
         ctx.globalCompositeOperation = "lighter";
-        for (let i = 0; i < flameCount; i++) {
-          const spread = (i - (flameCount - 1) / 2) * 12 * flameScale;
-          const wave = Math.sin(phase + i * 1.9);
-          const height = (27 + (i % 2) * 7 + (isBoosting ? 15 : 0)) * flameScale *
-            (0.82 + 0.18 * Math.sin(phase * 1.35 + i));
+        for (let i = 0; i < gasCount; i++) {
+          const spread = (i - (gasCount - 1) / 2) * 11 * gasScale;
+          const wave = Math.sin(phase + i * 1.7);
+          const height = (24 + Math.abs(wave) * 12) * gasScale;
           ctx.save();
           ctx.translate(spread, 0);
-          ctx.globalAlpha = isBoosting ? 0.98 : 0.82;
-          ctx.shadowColor = "#ff6418";
-          ctx.shadowBlur = (isBoosting ? 12 : 8) * flameScale;
-          const fire = ctx.createLinearGradient(0, -height, 0, 2 * flameScale);
-          fire.addColorStop(0, "#fffbd0");
-          fire.addColorStop(0.22, "#ffe15a");
-          fire.addColorStop(0.58, "#ff7a1a");
-          fire.addColorStop(1, "#d92312");
-          ctx.fillStyle = fire;
+          ctx.globalAlpha = 0.48 + 0.22 * Math.abs(wave);
+          ctx.shadowColor = "#35e5c5";
+          ctx.shadowBlur = 7 * gasScale;
+          const gasGradient = ctx.createLinearGradient(0, -height, 0, 2 * gasScale);
+          gasGradient.addColorStop(0, "rgba(115,255,230,0)");
+          gasGradient.addColorStop(0.35, "#a5fff0");
+          gasGradient.addColorStop(0.72, "#35e5c5");
+          gasGradient.addColorStop(1, "#0c9bba");
+          ctx.fillStyle = gasGradient;
           ctx.beginPath();
-          ctx.moveTo(-5.5 * flameScale, 2 * flameScale);
-          ctx.bezierCurveTo((-13 + wave * 3) * flameScale, -height * 0.35,
-            (7 + wave * 5) * flameScale, -height * 0.62,
-            wave * 4 * flameScale, -height);
-          ctx.bezierCurveTo((13 - wave * 2) * flameScale, -height * 0.58,
-            (10 + wave * 2) * flameScale, -height * 0.2,
-            5.5 * flameScale, 2 * flameScale);
-          ctx.closePath();
-          ctx.fill();
-          ctx.globalAlpha = 0.92;
-          ctx.shadowBlur = 8 * flameScale;
-          ctx.fillStyle = "#fff4b0";
-          ctx.beginPath();
-          ctx.moveTo(-2.5 * flameScale, 1 * flameScale);
-          ctx.quadraticCurveTo((-4 + wave * 2) * flameScale, -height * 0.38,
-            wave * 2 * flameScale, -height * 0.72);
-          ctx.quadraticCurveTo(5 * flameScale, -height * 0.34,
-            2.5 * flameScale, 1 * flameScale);
+          ctx.moveTo(-5 * gasScale, 2 * gasScale);
+          ctx.bezierCurveTo((-12 + wave * 3) * gasScale, -height * 0.35,
+            (7 + wave * 4) * gasScale, -height * 0.65, wave * 3 * gasScale, -height);
+          ctx.bezierCurveTo((12 - wave * 2) * gasScale, -height * 0.55,
+            (9 + wave * 2) * gasScale, -height * 0.18, 5 * gasScale, 2 * gasScale);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
         }
         ctx.restore();
       }
-      // Head rendering follows the flames so their bases tuck behind the forehead.
+      // Draw the head over the boost gas effect.
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
