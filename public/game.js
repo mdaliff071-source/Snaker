@@ -60,7 +60,7 @@
 
   document.getElementById("exit").addEventListener("click", () => {
     stopSending();
-    stopHopeMusic();
+    removeHopeMusicButton();
     if (socket) socket.close(1000, "Returned to menu");
     else showMenu();
   });
@@ -71,48 +71,28 @@
     status.textContent = "Disconnected. Tap Play Online to reconnect.";
   }
 
-  let hopeMusicFrame = null;
-
-  function startHopeMusic() {
-    if (hopeMusicFrame) return;
-    const wrap = document.createElement("div");
-    wrap.id = "hopeMusicPlayer";
-    wrap.style.cssText = "position:fixed;z-index:40;left:10px;top:76px;width:200px;height:200px;background:#101522;border:1px solid #6d86a8;border-radius:12px;overflow:hidden;box-shadow:0 6px 22px #0009;";
-    const label = document.createElement("div");
-    label.textContent = "🎵 Tobu - Hope";
-    label.style.cssText = "height:28px;padding:5px 8px;background:#152239;color:#fff;font: bold 11px system-ui;";
-    const close = document.createElement("button");
-    close.type = "button";
-    close.textContent = "×";
-    close.setAttribute("aria-label", "Close music player");
-    close.style.cssText = "position:absolute;right:3px;top:2px;z-index:2;min-height:23px;width:25px;padding:0;border-radius:6px;background:#344966;color:white;font-size:18px;line-height:20px;";
-    close.addEventListener("click", () => {
-      wrap.remove();
-      hopeMusicFrame = null;
+  function addHopeMusicButton() {
+    if (document.getElementById("hopeMusicButton")) return;
+    const button = document.createElement("button");
+    button.id = "hopeMusicButton";
+    button.type = "button";
+    button.textContent = "🎵 Hope";
+    button.setAttribute("aria-label", "Open Tobu Hope on YouTube");
+    button.style.cssText = "position:fixed;z-index:40;left:12px;top:78px;min-height:38px;padding:0 13px;border:1px solid #7188a8;border-radius:11px;background:#152239ed;color:#fff;font:800 12px system-ui;box-shadow:0 4px 14px #0007;";
+    button.addEventListener("click", () => {
+      window.open("https://www.youtube.com/watch?v=Y1Z3Q3O7IRE", "_blank", "noopener");
     });
-    const frame = document.createElement("iframe");
-    frame.width = "200";
-    frame.height = "172";
-    frame.title = "Tobu - Hope";
-    frame.allow = "autoplay; encrypted-media; picture-in-picture";
-    frame.referrerPolicy = "strict-origin-when-cross-origin";
-    frame.src = "https://www.youtube.com/embed/Y1Z3Q3O7IRE?autoplay=1&playsinline=1&controls=1&loop=1&playlist=Y1Z3Q3O7IRE";
-    frame.style.cssText = "display:block;width:200px;height:172px;border:0;";
-    wrap.append(label, frame, close);
-    document.body.appendChild(wrap);
-    hopeMusicFrame = wrap;
+    game.appendChild(button);
   }
 
-  function stopHopeMusic() {
-    if (hopeMusicFrame) {
-      hopeMusicFrame.remove();
-      hopeMusicFrame = null;
-    }
+  function removeHopeMusicButton() {
+    const button = document.getElementById("hopeMusicButton");
+    if (button) button.remove();
   }
 
   function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
-    startHopeMusic();
+    addHopeMusicButton();
     const name = document.getElementById("playerName").value.trim() || "Player";
     const skin = document.getElementById("skin").value;
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
