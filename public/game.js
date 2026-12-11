@@ -642,6 +642,8 @@
           const my = (p[1] + next[1]) * 0.5;
           ctx.quadraticCurveTo(p[0], p[1], mx, my);
         }
+        // Join the sampled trail directly to the live head position.
+        ctx.lineTo(player.x, player.y);
         const bodyWidth = 23 * bodyScale;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
