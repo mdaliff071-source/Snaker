@@ -4,7 +4,7 @@ const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
 const WORLD_RADIUS = 5600;
 const MAX_TRAIL_POINTS = 180;
-const FOOD_TOTAL = 250;
+const FOOD_TOTAL = 150;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
 
@@ -289,9 +289,9 @@ export class GameRoom {
           const bx = points[upper][0], by = points[upper][1];
           const dx = bx - ax, dy = by - ay;
           const segmentLength = Math.hypot(dx, dy) || 1;
-          const scatter = Math.min(45, 10 + dropScale * 1.6);
+          const scatter = Math.min(120, 18 * dropScale);
           const sideOffset = (Math.random() - 0.5) * scatter * 2;
-          const forwardOffset = (Math.random() - 0.5) * 12;
+          const forwardOffset = (Math.random() - 0.5) * 24 * dropScale;
           const x = ax + dx * blend + (-dy / segmentLength) * sideOffset + (dx / segmentLength) * forwardOffset;
           const y = ay + dy * blend + (dx / segmentLength) * sideOffset + (dy / segmentLength) * forwardOffset;
           this.foods.push({
