@@ -181,24 +181,8 @@ export class GameRoom {
       player.score = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(player.score) || 0)));
       const lastPoint = player.trail[0];
       const trailPointSpacing = 10 * getPlayerScale(player.score);
-      if (!lastPoint) {
+      if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= trailPointSpacing * trailPointSpacing) {
         player.trail.unshift([Math.round(player.x * 10) / 10, Math.round(player.y * 10) / 10]);
-      } else {
-        // Add evenly spaced trail points even during boost, so faster movement
-        // never stretches the visible body or makes boost increase body length.
-        const dx = player.x - lastPoint[0];
-        const dy = player.y - lastPoint[1];
-        const distance = Math.hypot(dx, dy);
-        const steps = Math.floor(distance / trailPointSpacing);
-        // Insert from farthest to nearest. Because unshift() prepends,
-        // the newest point must finish at trail[0] (nearest to the head).
-        for (let step = steps; step >= 1; step--) {
-          const ratio = Math.min(1, (step * trailPointSpacing) / distance);
-          player.trail.unshift([
-            Math.round((lastPoint[0] + dx * ratio) * 10) / 10,
-            Math.round((lastPoint[1] + dy * ratio) * 10) / 10
-          ]);
-        }
       }
       const wantedTrailPoints = Math.min(MAX_TRAIL_POINTS, 12 + Math.floor(player.score / 5));
       player.trail.length = Math.min(player.trail.length, wantedTrailPoints);
