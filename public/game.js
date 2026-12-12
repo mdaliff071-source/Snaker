@@ -582,7 +582,7 @@
     for (const food of snapshot.foods || []) {
       if (Math.abs(food.x - camX) > halfViewW + 40 || Math.abs(food.y - camY) > halfViewH + 40) continue;
       // Donuts grow with the local snake using the exact same scale multiplier.
-      const donutRadius = food.r * playerScale;
+      const donutRadius = food.r;
       ctx.save();
       ctx.shadowColor = food.color;
       ctx.shadowBlur = 0;
