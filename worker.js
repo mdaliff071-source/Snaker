@@ -4,7 +4,7 @@ const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
 const WORLD_RADIUS = 5600;
 const MAX_TRAIL_POINTS = 180;
-const FOOD_TOTAL = 150;
+const FOOD_TOTAL = 300;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
 
@@ -178,7 +178,7 @@ export class GameRoom {
       }
       player.x = nextX;
       player.y = nextY;
-      player.score = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(player.score) || 0)));
+      player.score = Math.max(0, Math.floor(Number(player.score) || 0));
       const lastPoint = player.trail[0];
       const trailPointSpacing = 10 * getPlayerScale(player.score);
       if (!lastPoint || (player.x - lastPoint[0]) ** 2 + (player.y - lastPoint[1]) ** 2 >= trailPointSpacing * trailPointSpacing) {
@@ -205,8 +205,10 @@ export class GameRoom {
           }
           const baseValue = Number.isFinite(food.value) ? Math.max(1, Math.floor(food.value)) : 1;
           const wantedPoints = baseValue * (player.multiplierUntil > eatenAt ? player.activeMultiplier : 1);
-          const points = Math.min(wantedPoints, Number.MAX_SAFE_INTEGER - player.score);
-          player.score += points;
+          const points = Math.max(1, wantedPoints);
+          // Keep score increasing beyond JavaScript's safe-integer range.
+          const precisionStep = Math.max(1, Math.ceil(player.score * Number.EPSILON));
+          player.score += Math.max(points, precisionStep);
           // Each food adds one body segment, not its full score value.
           player.length += 20;
           player.eatEffect = { text: points > 1 ? "+" + points : "+1", until: eatenAt + 900 };
@@ -329,7 +331,7 @@ export class GameRoom {
         y: player.y,
         angle: player.angle,
         length: player.length,
-        score: Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(player.score) || 0))),
+        score: Math.max(0, Math.floor(Number(player.score) || 0)),
         boosting: player.boosting,
         scale: getPlayerScale(player.score),
         activeMultiplier: player.multiplierUntil > Date.now() ? player.activeMultiplier : 1,
