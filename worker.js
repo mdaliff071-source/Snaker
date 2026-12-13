@@ -1,10 +1,10 @@
-const WORLD_W = 22400;
-const WORLD_H = 22400;
+const WORLD_W = 33600;
+const WORLD_H = 33600;
 const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
-const WORLD_RADIUS = 11200;
+const WORLD_RADIUS = 16800;
 const MAX_TRAIL_POINTS = 180;
-const FOOD_TOTAL = 1200;
+const FOOD_TOTAL = 2700;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
 const FOOD_COLORS = ["#ffcf4a", "#ff7a59", "#73e0a0", "#72c8ff"];
 
