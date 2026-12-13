@@ -1,8 +1,8 @@
-const WORLD_W = 11200;
-const WORLD_H = 11200;
+const WORLD_W = 22400;
+const WORLD_H = 22400;
 const WORLD_CX = WORLD_W / 2;
 const WORLD_CY = WORLD_H / 2;
-const WORLD_RADIUS = 5600;
+const WORLD_RADIUS = 11200;
 const MAX_TRAIL_POINTS = 180;
 const FOOD_TOTAL = 600;
 const SKINS = new Set(["lime", "cyan", "violet", "orange", "pink", "gold"]);
