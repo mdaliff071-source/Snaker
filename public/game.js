@@ -61,6 +61,12 @@
 
   document.getElementById("play").addEventListener("click", connect);
 
+  const playerNameInput = document.getElementById("playerName");
+  playerNameInput.value = localStorage.getItem("snakerPlayerName") || "";
+  playerNameInput.addEventListener("input", () => {
+    localStorage.setItem("snakerPlayerName", playerNameInput.value);
+  });
+
   document.getElementById("exit").addEventListener("click", () => {
     stopSending();
     stopGameMusic();
@@ -140,7 +146,8 @@
   function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
     startGameMusic();
-    const name = document.getElementById("playerName").value.trim() || "Player";
+    const name = playerNameInput.value.trim() || "Player";
+    localStorage.setItem("snakerPlayerName", name);
     const skin = document.getElementById("skin").value;
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const url = protocol + "//" + location.host + "/ws?name=" +
