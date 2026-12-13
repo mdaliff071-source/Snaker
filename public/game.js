@@ -3,6 +3,7 @@
   const game = document.getElementById("game");
   const canvas = document.getElementById("world");
   const ctx = canvas.getContext("2d");
+  const isMobileBrowser = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const status = document.getElementById("status");
   const gameStatus = document.getElementById("gameStatus");
   const scoreBox = document.getElementById("score");
@@ -39,7 +40,7 @@
   let particleFrameAt = 0;
 
   function resize() {
-    const dpr = Math.min(1, window.devicePixelRatio || 1);
+    const dpr = Math.min(isMobileBrowser ? 0.85 : 1, window.devicePixelRatio || 1);
     canvas.width = Math.floor(innerWidth * dpr);
     canvas.height = Math.floor(innerHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -99,7 +100,7 @@
     medium: { frameMs: 22, maxParticles: 36, particleChance: 0.55, bodyStep: 3, boostSparks: 5, gasCount: 2 },
     high: { frameMs: 16, maxParticles: 90, particleChance: 1, bodyStep: 2, boostSparks: 7, gasCount: 4 }
   };
-  let graphicsQuality = localStorage.getItem("snakerGraphicsQuality") || "medium";
+  let graphicsQuality = localStorage.getItem("snakerGraphicsQuality") || (isMobileBrowser ? "low" : "medium");
   if (!qualityProfiles[graphicsQuality]) graphicsQuality = "medium";
   qualitySelect.value = graphicsQuality;
   let quality = qualityProfiles[graphicsQuality];
@@ -675,6 +676,9 @@
           const stampWidth = 23 * bodyScale;
           for (let i = points.length - 2; i >= 1; i -= step) {
             const p = points[i];
+            // Skip texture stamps well outside the phone screen; keep the full body curve intact.
+            if (Math.abs(p[0] - camX) > halfViewW + stampLength ||
+                Math.abs(p[1] - camY) > halfViewH + stampLength) continue;
             const before = points[Math.min(points.length - 1, i + 2)];
             const after = points[Math.max(0, i - 2)];
             const tangent = Math.atan2(after[1] - before[1], after[0] - before[0]);
