@@ -17,7 +17,7 @@ function makeFood() {
     r: 5 + Math.floor(Math.random() * 5),
     color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)],
     value: 1,
-    multiplier: (() => { const roll = Math.random(); if (roll < 0.01) return 1000; const normalRoll = (roll - 0.01) / 0.99; return normalRoll < 0.04 ? 10 : normalRoll < 0.13 ? 5 : normalRoll < 0.31 ? 2 : 1; })(),
+    multiplier: (() => { const roll = Math.random(); return roll < 0.04 ? 10 : roll < 0.13 ? 5 : roll < 0.31 ? 2 : 1; })(),
     expiresAt: Date.now() + 5 * 60 * 1000
   };
 }
