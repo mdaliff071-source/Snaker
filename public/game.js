@@ -165,6 +165,7 @@
   const terminalPanel = document.getElementById("terminalPanel");
   const terminalOutput = document.getElementById("terminalOutput");
   const terminalCommand = document.getElementById("terminalCommand");
+  const pendingTerminalCommands = [];
   document.getElementById("terminalOpen").addEventListener("click", () => {
     terminalPanel.hidden = false;
     terminalCommand.focus();
@@ -176,10 +177,11 @@
     const command = terminalCommand.value.trim();
     if (!command) return;
     terminalOutput.textContent += "\\n> " + command;
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      terminalOutput.textContent += "\\nERROR: Play Online first, then open Terminal from the menu after returning to menu is not connected.";
-    } else {
+    if (socket && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ command }));
+    } else {
+      pendingTerminalCommands.push(command);
+      terminalOutput.textContent += "\\nQUEUED: command will run when you press PLAY ONLINE.";
     }
     terminalCommand.value = "";
     terminalOutput.scrollTop = terminalOutput.scrollHeight;
@@ -225,6 +227,9 @@
       menu.hidden = true;
       game.hidden = false;
       gameStatus.textContent = "Connected";
+      while (pendingTerminalCommands.length) {
+        nextSocket.send(JSON.stringify({ command: pendingTerminalCommands.shift() }));
+      }
       startSending();
     });
 
