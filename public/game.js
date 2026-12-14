@@ -55,7 +55,6 @@
   }
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("orientationchange", () => requestAnimationFrame(resize), { passive: true });
-  resize();
 
   document.getElementById("full").addEventListener("click", async () => {
     try {
@@ -115,6 +114,7 @@
   if (!qualityProfiles[graphicsQuality]) graphicsQuality = "high";
   qualitySelect.value = graphicsQuality;
   let quality = qualityProfiles[graphicsQuality];
+  resize();
   qualitySelect.addEventListener("change", () => {
     graphicsQuality = qualitySelect.value;
     quality = qualityProfiles[graphicsQuality] || qualityProfiles.medium;
@@ -181,7 +181,12 @@
   function connect() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
     startGameMusic();
-    const name = playerNameInput.value.trim() || "Player";
+    const name = playerNameInput.value.trim();
+    if (!name) {
+      status.textContent = "Please enter your player name first.";
+      playerNameInput.focus();
+      return;
+    }
     localStorage.setItem("snakerPlayerName", name);
     const skin = document.getElementById("skin").value;
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
