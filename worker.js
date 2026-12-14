@@ -38,13 +38,20 @@ function distanceToSegmentSquared(px, py, ax, ay, bx, by) {
   return (px - closestX) ** 2 + (py - closestY) ** 2;
 }
 
+function randomSpawnPoint() {
+  const angle = Math.random() * Math.PI * 2;
+  const distance = Math.sqrt(0.04 + Math.random() * 0.84) * (WORLD_RADIUS - 500);
+  return { x: WORLD_CX + Math.cos(angle) * distance, y: WORLD_CY + Math.sin(angle) * distance };
+}
+
 function makePlayer(name, skin) {
+  const spawn = randomSpawnPoint();
   return {
     id: crypto.randomUUID().slice(0, 8),
     name: (name || "Player").slice(0, 16),
     skin: SKINS.has(skin) ? skin : "lime",
-    x: WORLD_CX + (Math.random() - 0.5) * 900,
-    y: WORLD_CY + (Math.random() - 0.5) * 900,
+    x: spawn.x,
+    y: spawn.y,
     angle: Math.random() * Math.PI * 2,
     targetAngle: Math.random() * Math.PI * 2,
     speed: 155,
@@ -55,7 +62,9 @@ function makePlayer(name, skin) {
     activeMultiplier: 1,
     multiplierUntil: 0,
     trail: [],
-    eatEffect: null
+    eatEffect: null,
+    isBot: false,
+    nextAiThinkAt: 0
   };
 }
 
@@ -78,6 +87,15 @@ export class GameRoom {
     this.ctx = ctx;
     this.env = env;
     this.sessions = new Map();
+    const botNames = ["Nova", "Pixel", "Zippy", "Mochi", "Comet"];
+    const botSkins = ["cyan", "violet", "orange", "pink", "gold"];
+    this.bots = botNames.map((name, index) => {
+      const bot = makePlayer("AI " + name, botSkins[index]);
+      bot.isBot = true;
+      bot.speed = 125 + index * 7;
+      bot.turnRate = 5.5 + index * 0.35;
+      return bot;
+    });
     this.foods = Array.from({ length: FOOD_TOTAL }, () => makeFood());
     this.deathEffects = [];
     this.lastUpdate = Date.now();
@@ -156,8 +174,23 @@ export class GameRoom {
     while (this.foods.length < FOOD_TOTAL) {
       this.foods.push(makeFood());
     }
-    const players = Array.from(this.sessions.values(), item => item.player);
+    const players = [...Array.from(this.sessions.values(), item => item.player), ...this.bots];
     for (const player of players) {
+      if (player.isBot && now >= player.nextAiThinkAt) {
+        player.nextAiThinkAt = now + 450 + Math.random() * 350;
+        let nearestFood = null;
+        let nearestDistance = 1800 * 1800;
+        for (const food of this.foods) {
+          const dx = food.x - player.x, dy = food.y - player.y;
+          const distanceSquared = dx * dx + dy * dy;
+          if (distanceSquared < nearestDistance) { nearestDistance = distanceSquared; nearestFood = food; }
+        }
+        if (nearestFood) player.targetAngle = Math.atan2(nearestFood.y - player.y, nearestFood.x - player.x);
+        else player.targetAngle += (Math.random() - 0.5) * 1.8;
+        if (Math.hypot(player.x - WORLD_CX, player.y - WORLD_CY) > WORLD_RADIUS - 1200) {
+          player.targetAngle = Math.atan2(WORLD_CY - player.y, WORLD_CX - player.x);
+        }
+      }
       let turn = ((player.targetAngle - player.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       // Every snake turns more slowly as it grows; large snakes need wider turns.
       const scaleTurnFactor = Math.pow(getPlayerScale(player.score), 0.4);
@@ -307,8 +340,9 @@ export class GameRoom {
           });
         }
       }
-      player.x = WORLD_CX + (Math.random() - 0.5) * 900;
-      player.y = WORLD_CY + (Math.random() - 0.5) * 900;
+      const respawn = randomSpawnPoint();
+      player.x = respawn.x;
+      player.y = respawn.y;
       player.angle = Math.random() * Math.PI * 2;
       player.targetAngle = player.angle;
       player.score = 0;
@@ -337,7 +371,8 @@ export class GameRoom {
         activeMultiplier: player.multiplierUntil > Date.now() ? player.activeMultiplier : 1,
         multiplierUntil: player.multiplierUntil > Date.now() ? player.multiplierUntil : 0,
         eatEffect: player.eatEffect,
-        trail: player.trail
+        trail: player.trail,
+        isBot: player.isBot === true
       })),
       foods: this.foods,
       deathEffects: this.deathEffects
