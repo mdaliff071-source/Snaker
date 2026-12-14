@@ -18,7 +18,6 @@ function makeFood() {
     color: FOOD_COLORS[Math.floor(Math.random() * FOOD_COLORS.length)],
     value: 1,
     multiplier: (() => { const roll = Math.random(); return roll < 0.04 ? 10 : roll < 0.13 ? 5 : roll < 0.31 ? 2 : 1; })(),
-    expiresAt: Date.now() + 5 * 60 * 1000
   };
 }
 
@@ -152,7 +151,8 @@ export class GameRoom {
 
   advanceWorld(dt) {
     const now = Date.now();
-    this.foods = this.foods.filter(food => food.expiresAt > now);
+    // Arena food stays until eaten; only dropped food has a timed expiry.
+    this.foods = this.foods.filter(food => !Number.isFinite(food.expiresAt) || food.expiresAt > now);
     while (this.foods.length < FOOD_TOTAL) {
       this.foods.push(makeFood());
     }
