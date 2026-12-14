@@ -22,6 +22,14 @@
     lime:"#9be34d", cyan:"#52d9ef", violet:"#a78bfa",
     orange:"#ff9b4a", pink:"#ff78b7", gold:"#ffd45a"
   };
+  const skinPalettes = {
+    lime: ["#e2ffb0", "#9be34d", "#5b9b26", "#315d18"],
+    cyan: ["#baffff", "#52d9ef", "#0db7ca", "#075d70"],
+    violet: ["#e8dcff", "#a78bfa", "#7953d1", "#49318c"],
+    orange: ["#ffe0b8", "#ff9b4a", "#d96b22", "#854016"],
+    pink: ["#ffd8ed", "#ff78b7", "#d94c91", "#87305d"],
+    gold: ["#fff3b0", "#ffd45a", "#d99b20", "#80590e"]
+  };
 
   let socket = null;
   let myId = null;
@@ -661,34 +669,15 @@
         ctx.lineWidth = bodyWidth + 5 * bodyScale;
         ctx.strokeStyle = "#075d70";
         ctx.stroke();
+        const palette = skinPalettes[player.skin] || skinPalettes.lime;
         const bodyGradient = ctx.createLinearGradient(0, -bodyWidth / 2, 0, bodyWidth / 2);
-        bodyGradient.addColorStop(0, "#baffff");
-        bodyGradient.addColorStop(0.28, "#35e4ef");
-        bodyGradient.addColorStop(0.72, "#0db7ca");
-        bodyGradient.addColorStop(1, "#087d91");
+        bodyGradient.addColorStop(0, palette[0]);
+        bodyGradient.addColorStop(0.28, palette[1]);
+        bodyGradient.addColorStop(0.72, palette[2]);
+        bodyGradient.addColorStop(1, palette[3]);
         ctx.lineWidth = bodyWidth;
         ctx.strokeStyle = bodyGradient;
         ctx.stroke();
-        // Overlapping PNG texture stamps add color detail without a segmented/pakora silhouette.
-        if (wormSegment.complete && wormSegment.naturalWidth) {
-          const step = quality.bodyStep;
-          const stampLength = 42 * bodyScale;
-          const stampWidth = 23 * bodyScale;
-          for (let i = points.length - 2; i >= 1; i -= step) {
-            const p = points[i];
-            // Skip texture stamps well outside the phone screen; keep the full body curve intact.
-            if (Math.abs(p[0] - camX) > halfViewW + stampLength ||
-                Math.abs(p[1] - camY) > halfViewH + stampLength) continue;
-            const before = points[Math.min(points.length - 1, i + 2)];
-            const after = points[Math.max(0, i - 2)];
-            const tangent = Math.atan2(after[1] - before[1], after[0] - before[0]);
-            ctx.save();
-            ctx.translate(p[0], p[1]);
-            ctx.rotate(tangent);
-            ctx.drawImage(wormSegment, -stampLength / 2, -stampWidth / 2, stampLength, stampWidth);
-            ctx.restore();
-          }
-        }
         ctx.restore();
       }
       if (isBoosting) {
@@ -755,14 +744,15 @@
       ctx.save();
       ctx.translate(player.x, player.y);
       ctx.rotate(player.angle);
+      const palette = skinPalettes[player.skin] || skinPalettes.lime;
       const headGradient = ctx.createRadialGradient(-5 * bodyScale, -9 * bodyScale, 2 * bodyScale, 0, 0, 23 * bodyScale);
-      headGradient.addColorStop(0, "#baffff");
-      headGradient.addColorStop(0.28, "#35e4ef");
-      headGradient.addColorStop(0.72, "#0db7ca");
-      headGradient.addColorStop(1, "#087d91");
-      ctx.shadowColor = "#52eaff";
+      headGradient.addColorStop(0, palette[0]);
+      headGradient.addColorStop(0.28, palette[1]);
+      headGradient.addColorStop(0.72, palette[2]);
+      headGradient.addColorStop(1, palette[3]);
+      ctx.shadowColor = colors[player.skin] || colors.lime;
       ctx.shadowBlur = 0;
-      ctx.fillStyle = "#075d70";
+      ctx.fillStyle = palette[3];
       ctx.beginPath();
       ctx.ellipse(0, 0, 18 * bodyScale, 21 * bodyScale, 0, 0, Math.PI * 2);
       ctx.fill();
