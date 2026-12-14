@@ -116,6 +116,28 @@
     localStorage.setItem("snakerGraphicsQuality", graphicsQuality);
     boostParticles.length = Math.min(boostParticles.length, quality.maxParticles);
   });
+  const controlModeSelect = document.getElementById("controlModeSelect");
+  let controlMode = localStorage.getItem("snakerControlMode") || "joystick";
+  if (controlMode !== "mouse" && controlMode !== "joystick") controlMode = "joystick";
+  controlModeSelect.value = controlMode;
+  let mousePointerId = null;
+  function applyControlMode() {
+    steer.style.display = controlMode === "joystick" ? "grid" : "none";
+    if (controlMode !== "joystick") {
+      pointerId = null;
+      knob.style.transform = "translate(0,0)";
+    }
+  }
+  applyControlMode();
+  controlModeSelect.addEventListener("change", () => {
+    controlMode = controlModeSelect.value === "mouse" ? "mouse" : "joystick";
+    localStorage.setItem("snakerControlMode", controlMode);
+    applyControlMode();
+    gameStatus.textContent = controlMode === "mouse"
+      ? "Mouse control: move pointer or drag to steer"
+      : "Joystick control: use the steering pad";
+  });
+
   const musicToggle = document.getElementById("musicToggle");
   musicToggle.checked = musicEnabled;
 
@@ -258,21 +280,36 @@
   }
 
   canvas.addEventListener("pointerdown", event => {
-    if (steer.contains(event.target)) return;
-    aimFromScreen(event.clientX, event.clientY);
+    if (steer.contains(event.target) || boostButton.contains(event.target)) return;
+    if (controlMode === "mouse") {
+      if (event.pointerType !== "mouse") {
+        mousePointerId = event.pointerId;
+        try { canvas.setPointerCapture(mousePointerId); } catch (_) {}
+      }
+      aimFromScreen(event.clientX, event.clientY);
+    }
   });
   canvas.addEventListener("pointermove", event => {
-    if (event.pointerType === "mouse" && event.buttons) aimFromScreen(event.clientX, event.clientY);
+    if (controlMode !== "mouse") return;
+    if (event.pointerType === "mouse" || event.pointerId === mousePointerId) {
+      aimFromScreen(event.clientX, event.clientY);
+    }
   });
+  function releaseMouseSteer(event) {
+    if (event.pointerId === mousePointerId) mousePointerId = null;
+  }
+  canvas.addEventListener("pointerup", releaseMouseSteer);
+  canvas.addEventListener("pointercancel", releaseMouseSteer);
 
   steer.addEventListener("pointerdown", event => {
+    if (controlMode !== "joystick") return;
     pointerId = event.pointerId;
     steer.setPointerCapture(pointerId);
     steerAt(event);
     event.preventDefault();
   });
   steer.addEventListener("pointermove", event => {
-    if (event.pointerId === pointerId) { steerAt(event); event.preventDefault(); }
+    if (controlMode === "joystick" && event.pointerId === pointerId) { steerAt(event); event.preventDefault(); }
   });
 
   function steerAt(event) {
