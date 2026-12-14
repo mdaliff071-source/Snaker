@@ -46,7 +46,7 @@
   let particleFrameAt = 0;
 
   function resize() {
-    const dpr = Math.min(isMobileBrowser ? 0.85 : 1, window.devicePixelRatio || 1);
+    const dpr = Math.min(graphicsQuality === "high" ? 2 : (graphicsQuality === "medium" ? 1.35 : 1), window.devicePixelRatio || 1);
     canvas.width = Math.floor(innerWidth * dpr);
     canvas.height = Math.floor(innerHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -106,8 +106,13 @@
     medium: { frameMs: 22, maxParticles: 36, particleChance: 0.55, bodyStep: 3, boostSparks: 5, gasCount: 2 },
     high: { frameMs: 16, maxParticles: 90, particleChance: 1, bodyStep: 2, boostSparks: 7, gasCount: 4 }
   };
-  let graphicsQuality = localStorage.getItem("snakerGraphicsQuality") || (isMobileBrowser ? "low" : "medium");
-  if (!qualityProfiles[graphicsQuality]) graphicsQuality = "medium";
+  // One-time upgrade from the old blurry mobile default to High.
+  if (localStorage.getItem("snakerGraphicsUpgradeV2") !== "done") {
+    localStorage.setItem("snakerGraphicsQuality", "high");
+    localStorage.setItem("snakerGraphicsUpgradeV2", "done");
+  }
+  let graphicsQuality = localStorage.getItem("snakerGraphicsQuality") || "high";
+  if (!qualityProfiles[graphicsQuality]) graphicsQuality = "high";
   qualitySelect.value = graphicsQuality;
   let quality = qualityProfiles[graphicsQuality];
   qualitySelect.addEventListener("change", () => {
@@ -115,6 +120,7 @@
     quality = qualityProfiles[graphicsQuality] || qualityProfiles.medium;
     localStorage.setItem("snakerGraphicsQuality", graphicsQuality);
     boostParticles.length = Math.min(boostParticles.length, quality.maxParticles);
+    resize();
   });
   const controlModeSelect = document.getElementById("controlModeSelect");
   let controlMode = localStorage.getItem("snakerControlMode") || "joystick";
@@ -270,7 +276,7 @@
     playerList.replaceChildren();
     [...snapshot.players].sort((a, b) => b.score - a.score).slice(0, 6).forEach(player => {
       const li = document.createElement("li");
-      li.textContent = player.name + " — " + player.score;
+      li.textContent = (player.isBot ? "🤖 " : "") + player.name + " — " + player.score;
       playerList.appendChild(li);
     });
   }
