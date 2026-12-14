@@ -115,6 +115,19 @@ export class GameRoom {
     const server = pair[1];
     server.accept();
     this.sessions.set(id, { socket: server, player });
+    // Keep the five AI opponents close to the joining player.
+    this.bots.forEach((bot, index) => {
+      const angle = (Math.PI * 2 * index) / this.bots.length + Math.random() * 0.35;
+      const distance = 520 + Math.random() * 520;
+      bot.x = player.x + Math.cos(angle) * distance;
+      bot.y = player.y + Math.sin(angle) * distance;
+      bot.angle = angle + Math.PI;
+      bot.targetAngle = bot.angle;
+      bot.trail = [];
+      bot.score = 0;
+      bot.length = 12;
+      bot.nextAiThinkAt = 0;
+    });
 
     server.addEventListener("message", event => {
       this.handleMessage(id, event.data);
