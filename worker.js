@@ -172,6 +172,24 @@ export class GameRoom {
     if (!session) return;
     try {
       const data = JSON.parse(String(raw));
+      if (typeof data.command === "string") {
+        const command = data.command.trim();
+        const match = command.match(/^(score|addscore)\\s+(\\d{1,10})$/i);
+        if (/^help$/i.test(command)) {
+          session.socket.send(JSON.stringify({ type: "terminal", output: "Commands:\\nscore 1000000  - set your score\\naddscore 1000000  - add score" }));
+        } else if (match) {
+          const amount = Math.min(1000000000, Math.max(0, Number(match[2])));
+          session.player.score = match[1].toLowerCase() === "addscore"
+            ? Math.min(1000000000, session.player.score + amount)
+            : amount;
+          session.player.length = Math.min(1000000, 12 + Math.floor(session.player.score / 5));
+          session.socket.send(JSON.stringify({ type: "terminal", output: "SUCCESS: score = " + session.player.score }));
+          this.broadcast();
+        } else {
+          session.socket.send(JSON.stringify({ type: "terminal", output: "Unknown command. Type help." }));
+        }
+        return;
+      }
       const nextAngle = Number(data.angle);
       if (Number.isFinite(nextAngle)) {
         session.player.targetAngle = ((nextAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
