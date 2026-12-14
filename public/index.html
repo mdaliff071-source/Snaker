@@ -41,6 +41,15 @@
     <button id="play" class="primary">PLAY ONLINE <span>→</span></button>
     <button id="full" class="secondary">⛶ &nbsp; Fullscreen</button>
     <button id="settingsOpen" class="secondary">⚙ &nbsp; Settings</button>
+    <button id="terminalOpen" class="secondary">⌨ &nbsp; TERMINAL</button>
+    <section id="terminalPanel" class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="terminalTitle" hidden>
+      <div class="terminal-card">
+        <div class="terminal-top"><h2 id="terminalTitle">SNaker // TERMINAL</h2><button id="terminalClose" type="button">✕</button></div>
+        <p class="terminal-hint">Game command console · type <code>help</code> for commands</p>
+        <pre id="terminalOutput" aria-live="polite">Snaker Game Console v1.0\nReady.</pre>
+        <form id="terminalForm"><input id="terminalCommand" maxlength="64" autocomplete="off" spellcheck="false" placeholder="score 1000000"><button type="submit">RUN</button></form>
+      </div>
+    </section>
     <section id="settingsPanel" class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
       <div class="settings-card">
         <h2 id="settingsTitle">⚙ Settings</h2>
