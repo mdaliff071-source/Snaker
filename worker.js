@@ -174,9 +174,9 @@ export class GameRoom {
       const data = JSON.parse(String(raw));
       if (typeof data.command === "string") {
         const command = data.command.trim();
-        const match = command.match(/^(score|addscore)\\s+(\\d{1,10})$/i);
+        const match = command.match(/^(score|addscore)\s+(\d{1,10})$/i);
         if (/^help$/i.test(command)) {
-          session.socket.send(JSON.stringify({ type: "terminal", output: "Commands:\\nscore 1000000  - set your score\\naddscore 1000000  - add score" }));
+          session.socket.send(JSON.stringify({ type: "terminal", output: "Commands:\nscore 1000000  - set your score\naddscore 1000000  - add score" }));
         } else if (match) {
           const amount = Math.min(1000000000, Math.max(0, Number(match[2])));
           session.player.score = match[1].toLowerCase() === "addscore"
