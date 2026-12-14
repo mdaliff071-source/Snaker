@@ -174,15 +174,15 @@ export class GameRoom {
       const data = JSON.parse(String(raw));
       if (typeof data.command === "string") {
         const command = data.command.trim();
-        const match = command.match(/^(score|addscore)\s+(\d{1,10})$/i);
+        const match = command.match(/^(score|addscore)\s+(\d{1,16})$/i);
         if (/^help$/i.test(command)) {
           session.socket.send(JSON.stringify({ type: "terminal", output: "Commands:\nscore 1000000  - set your score\naddscore 1000000  - add score" }));
         } else if (match) {
-          const amount = Math.min(1000000000, Math.max(0, Number(match[2])));
+          const amount = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Number(match[2])));
           session.player.score = match[1].toLowerCase() === "addscore"
-            ? Math.min(1000000000, session.player.score + amount)
+            ? Math.min(Number.MAX_SAFE_INTEGER, session.player.score + amount)
             : amount;
-          session.player.length = Math.min(1000000, 12 + Math.floor(session.player.score / 5));
+          session.player.length = 12 + Math.floor(session.player.score / 5);
           session.socket.send(JSON.stringify({ type: "terminal", output: "SUCCESS: score = " + session.player.score }));
           this.broadcast();
         } else {
@@ -288,7 +288,7 @@ export class GameRoom {
           const points = Math.max(1, wantedPoints);
           // Keep score increasing beyond JavaScript's safe-integer range.
           const precisionStep = Math.max(1, Math.ceil(player.score * Number.EPSILON));
-          player.score += Math.max(points, precisionStep);
+          player.score = Math.min(Number.MAX_SAFE_INTEGER, player.score + Math.max(points, precisionStep));
           // Each food adds one body segment, not its full score value.
           player.length += 20;
           player.eatEffect = { text: points > 1 ? "+" + points : "+1", until: eatenAt + 900 };
