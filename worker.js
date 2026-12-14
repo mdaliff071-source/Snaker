@@ -96,6 +96,20 @@ export class GameRoom {
       bot.turnRate = 5.5 + index * 0.35;
       return bot;
     });
+    this.botsInitialized = false;
+    this.lastBotSave = 0;
+    this.ready = this.ctx.blockConcurrencyWhile(async () => {
+      const saved = await this.ctx.storage.get("snaker-bots-v1");
+      if (Array.isArray(saved) && saved.length === this.bots.length) {
+        this.bots = saved.map((bot, index) => ({
+          ...this.bots[index],
+          ...bot,
+          isBot: true,
+          trail: Array.isArray(bot.trail) ? bot.trail : []
+        }));
+        this.botsInitialized = true;
+      }
+    });
     this.foods = Array.from({ length: FOOD_TOTAL }, () => makeFood());
     this.deathEffects = [];
     this.lastUpdate = Date.now();
@@ -103,6 +117,7 @@ export class GameRoom {
   }
 
   async fetch(request) {
+    await this.ready;
     const url = new URL(request.url);
     const player = makePlayer(
       url.searchParams.get("name"),
@@ -115,19 +130,20 @@ export class GameRoom {
     const server = pair[1];
     server.accept();
     this.sessions.set(id, { socket: server, player });
-    // Keep the five AI opponents close to the joining player.
-    this.bots.forEach((bot, index) => {
-      const angle = (Math.PI * 2 * index) / this.bots.length + Math.random() * 0.35;
-      const distance = 520 + Math.random() * 520;
-      bot.x = player.x + Math.cos(angle) * distance;
-      bot.y = player.y + Math.sin(angle) * distance;
-      bot.angle = angle + Math.PI;
-      bot.targetAngle = bot.angle;
-      bot.trail = [];
-      bot.score = 0;
-      bot.length = 12;
-      bot.nextAiThinkAt = 0;
-    });
+    // Place bots near the first player only once; never reset saved bot progress on rejoin.
+    if (!this.botsInitialized) {
+      this.bots.forEach((bot, index) => {
+        const angle = (Math.PI * 2 * index) / this.bots.length + Math.random() * 0.35;
+        const distance = 520 + Math.random() * 520;
+        bot.x = player.x + Math.cos(angle) * distance;
+        bot.y = player.y + Math.sin(angle) * distance;
+        bot.angle = angle + Math.PI;
+        bot.targetAngle = bot.angle;
+        bot.trail = [];
+        bot.nextAiThinkAt = 0;
+      });
+      this.botsInitialized = true;
+    }
 
     server.addEventListener("message", event => {
       this.handleMessage(id, event.data);
@@ -368,6 +384,13 @@ export class GameRoom {
   }
 
   broadcast() {
+    const now = Date.now();
+    if (now - this.lastBotSave >= 2000) {
+      this.lastBotSave = now;
+      this.ctx.waitUntil(this.ctx.storage.put("snaker-bots-v1", this.bots).catch(error => {
+        console.error("Snaker bot save error:", error);
+      }));
+    }
     const message = JSON.stringify({
       type: "state",
       players: [...Array.from(this.sessions.values(), ({ player }) => player), ...this.bots].map(player => ({
