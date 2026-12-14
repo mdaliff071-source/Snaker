@@ -162,6 +162,29 @@
     gameMusic.src = gameMusicTracks[currentMusicTrack];
   }
 
+  const terminalPanel = document.getElementById("terminalPanel");
+  const terminalOutput = document.getElementById("terminalOutput");
+  const terminalCommand = document.getElementById("terminalCommand");
+  document.getElementById("terminalOpen").addEventListener("click", () => {
+    terminalPanel.hidden = false;
+    terminalCommand.focus();
+  });
+  document.getElementById("terminalClose").addEventListener("click", () => { terminalPanel.hidden = true; });
+  terminalPanel.addEventListener("click", event => { if (event.target === terminalPanel) terminalPanel.hidden = true; });
+  document.getElementById("terminalForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const command = terminalCommand.value.trim();
+    if (!command) return;
+    terminalOutput.textContent += "\\n> " + command;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      terminalOutput.textContent += "\\nERROR: Play Online first, then open Terminal from the menu after returning to menu is not connected.";
+    } else {
+      socket.send(JSON.stringify({ command }));
+    }
+    terminalCommand.value = "";
+    terminalOutput.scrollTop = terminalOutput.scrollHeight;
+  });
+
   document.getElementById("settingsOpen").addEventListener("click", () => {
     document.getElementById("settingsPanel").hidden = false;
   });
@@ -212,6 +235,9 @@
         if (data.type === "welcome") {
           myId = data.id;
           world = data.world || world;
+        } else if (data.type === "terminal") {
+          terminalOutput.textContent += "\\n" + (data.output || "Command complete.");
+          terminalOutput.scrollTop = terminalOutput.scrollHeight;
         } else if (data.type === "notice") {
           gameStatus.textContent = data.message || "Game updated";
         } else if (data.type === "state") {
