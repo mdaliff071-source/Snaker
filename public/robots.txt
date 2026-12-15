@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://snaker.mdaliff071.workers.dev/sitemap.xml
