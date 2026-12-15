@@ -1,0 +1,14 @@
+const W=3000,H=2000,R=990,FOOD_COUNT=450;
+const COLORS=["#ffcf4a","#ff7a59","#73e0a0","#72c8ff","#d69bff"];
+function food(){const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*(R-25);return{x:W/2+Math.cos(a)*d,y:H/2+Math.sin(a)*d,r:4+Math.random()*3,color:COLORS[Math.floor(Math.random()*COLORS.length)]}}
+function spawn(){const a=Math.random()*Math.PI*2,d=Math.random()*R*.7;return{x:W/2+Math.cos(a)*d,y:H/2+Math.sin(a)*d}}
+function player(name,skin){const p=spawn();return{id:crypto.randomUUID().slice(0,8),name:(name||"Player").slice(0,16),skin:/^#[0-9a-f]{6}$/i.test(skin||"")?skin:"#9be34d",x:p.x,y:p.y,angle:Math.random()*6.28,score:0,trail:[]}}
+export default{async fetch(request,env){const url=new URL(request.url);if(url.pathname!=="/ws")return env.ASSETS.fetch(request);if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return new Response("WebSocket required",{status:426});const id=env.GAME_ROOM.idFromName("main");return env.GAME_ROOM.get(id).fetch(request)}};
+export class GameRoom{
+ constructor(ctx){this.ctx=ctx;this.clients=new Map();this.foods=Array.from({length:FOOD_COUNT},food);this.last=Date.now()}
+ async fetch(request){const url=new URL(request.url),p=player(url.searchParams.get("name"),url.searchParams.get("skin")),pair=new WebSocketPair(),client=pair[0],server=pair[1];server.accept();this.clients.set(p.id,{socket:server,player:p});server.send(JSON.stringify({type:"welcome",id:p.id}));server.addEventListener("message",e=>this.message(p.id,e.data));server.addEventListener("close",()=>this.clients.delete(p.id));server.addEventListener("error",()=>this.clients.delete(p.id));this.broadcast();return new Response(null,{status:101,webSocket:client})}
+ message(id,raw){const item=this.clients.get(id);if(!item)return;let data;try{data=JSON.parse(String(raw))}catch{return}if(Number.isFinite(Number(data.angle)))item.player.angle=Number(data.angle);const now=Date.now(),dt=Math.min(.12,Math.max(.01,(now-this.last)/1000));this.last=now;
+ for(const {player:p} of this.clients.values()){p.x+=Math.cos(p.angle)*155*dt;p.y+=Math.sin(p.angle)*155*dt;const dx=p.x-W/2,dy=p.y-H/2,d=Math.hypot(dx,dy);if(d>R-20){p.x=W/2+dx/d*(R-20);p.y=H/2+dy/d*(R-20);p.angle=Math.atan2(-dy,-dx)}p.trail.unshift([p.x,p.y]);p.trail=p.trail.slice(0,Math.min(140,12+p.score));for(let i=this.foods.length-1;i>=0;i--){const f=this.foods[i];if((p.x-f.x)**2+(p.y-f.y)**2<400){p.score++;this.foods[i]=food()}}}
+ this.broadcast()}
+ broadcast(){const payload=JSON.stringify({type:"state",world:{w:W,h:H},players:[...this.clients.values()].map(x=>x.player),foods:this.foods});for(const [id,x]of this.clients){try{x.socket.send(payload)}catch{this.clients.delete(id)}}}
+}
