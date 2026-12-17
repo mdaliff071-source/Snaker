@@ -84,3 +84,23 @@
  #minimap-wrap{top:112px!important;right:10px!important;width:82px!important}
  #minimap{width:70px!important;height:70px!important}
 }
+
+/* Full-screen black custom editor: game itself stays hidden while editing. */
+#custom-panel{position:fixed;inset:0;z-index:1000;background:#000!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important}
+#custom-editor{position:absolute;inset:0;background:#000;color:#fff;overflow:hidden}
+#custom-editor-title{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:3;font-size:12px;font-weight:900;letter-spacing:1px;white-space:nowrap}
+#custom-stage{position:absolute;inset:0 0 118px 0;background:#000;overflow:hidden;touch-action:none}
+.edit-item{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;display:flex;align-items:center;justify-content:center;flex-direction:column;min-width:28px;min-height:28px;padding:5px;border:1px solid var(--ui-color,#55cfff);border-radius:10px;background:#13263dcc;color:#fff;font-size:12px;font-weight:900;text-align:center;touch-action:none;user-select:none;cursor:move;overflow:hidden}
+.edit-item[data-ui="joystick"]{border:2px solid #55cfff;background:#55cfff33;border-radius:50%;font-size:34px}
+.edit-item[data-ui="boost"]{border:3px solid #55cfff;background:#168bd7;border-radius:50%;font-size:25px}
+.edit-item[data-ui="map"]{border-radius:50%;background:#14253b;border:2px solid #6c9ac7}
+.edit-item[data-ui="board"]{background:#152239;border:1px solid #496080}
+.edit-item[data-ui="keyboard"]{border-radius:10px}
+.edit-item small{font-size:9px}
+#custom-tools{position:absolute;bottom:0;left:0;right:0;min-height:118px;padding:7px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:#101820;border-top:1px solid #33485c;z-index:4}
+#custom-tools label{margin:0!important;font-size:9px!important;display:flex!important;flex-direction:column;gap:2px;min-width:0}
+#custom-tools select,#custom-tools input{width:100%;min-height:27px;height:27px;padding:2px;font-size:11px}
+#custom-tools input[type=color]{height:27px;min-height:27px}
+#custom-tools button{padding:5px;font-size:10px;min-height:28px;margin:0}
+#custom-tools button:nth-of-type(2){background:#9be34d;color:#10200c}
+#custom-tools button:nth-of-type(3){background:#2786d7;color:white}
