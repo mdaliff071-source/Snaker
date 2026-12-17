@@ -5,6 +5,7 @@ on:
     paths:
       - 'android-wrapper/**'
       - '.github/workflows/build-android-apk.yml'
+      - 'public/game-legacy.js'
 jobs:
   build:
     runs-on: ubuntu-latest
