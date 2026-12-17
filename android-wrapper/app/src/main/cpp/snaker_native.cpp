@@ -21,6 +21,23 @@ static std::vector<float> circle(float x,float y,float radius){
  std::vector<float> v;v.reserve(66);v.push_back(x);v.push_back(y);
  for(int i=0;i<=32;i++){float a=6.2831853f*i/32;v.push_back(x+cosf(a)*radius);v.push_back(y+sinf(a)*radius);}return v;
 }
+static std::vector<float> ribbon(const std::vector<float>& points,int offset,int count,float radius){
+ std::vector<float> v;
+ if(count<2)return v;
+ v.reserve((size_t)count*4);
+ for(int i=0;i<count;i++){
+  int before=std::max(0,i-1),after=std::min(count-1,i+1);
+  float x0=points[(offset+before)*2],y0=points[(offset+before)*2+1];
+  float x1=points[(offset+after)*2],y1=points[(offset+after)*2+1];
+  float dx=x1-x0,dy=y1-y0,len=sqrtf(dx*dx+dy*dy);
+  if(len<0.0001f){dx=1.0f;dy=0.0f;len=1.0f;}
+  float nx=-dy/len,ny=dx/len;
+  float x=points[(offset+i)*2],y=points[(offset+i)*2+1];
+  v.push_back(x+nx*radius);v.push_back(y+ny*radius);
+  v.push_back(x-nx*radius);v.push_back(y-ny*radius);
+ }
+ return v;
+}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetWorld(JNIEnv* env,jobject,jfloatArray p,jfloatArray t,jfloatArray f,jfloat cx,jfloat cy,jfloat ww,jfloat wh){
  std::lock_guard<std::mutex> lock(dataMutex);
  auto copy=[&](jfloatArray a,std::vector<float>& out){jsize n=a?env->GetArrayLength(a):0;out.resize(n);if(n)env->GetFloatArrayRegion(a,0,n,out.data());};
@@ -34,7 +51,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  for(size_t i=0;i+5<f.size();i+=6){auto v=circle(f[i],f[i+1],std::max(3.0f,f[i+2]));draw(GL_TRIANGLE_FAN,v,f[i+3],f[i+4],f[i+5]);}
  for(size_t i=0;i+7<p.size();i+=8){
   float r=p[i+2],g=p[i+3],b=p[i+4];int off=(int)p[i+6],count=(int)p[i+7];
-  for(int j=0;j<count;j+=2){int k=(off+j)*2;if(k+1<(int)t.size()){auto v=circle(t[k],t[k+1],13.0f);draw(GL_TRIANGLE_FAN,v,r,g,b);}}
+  if(off>=0&&count>1&&((size_t)(off+count)*2)<=t.size()){
+   auto body=ribbon(t,off,count,14.0f);
+   draw(GL_TRIANGLE_STRIP,body,r,g,b);
+   int tail=(off+count-1)*2;
+   auto tailCap=circle(t[tail],t[tail+1],14.0f);
+   draw(GL_TRIANGLE_FAN,tailCap,r,g,b);
+  }
   auto head=circle(p[i],p[i+1],20.0f);draw(GL_TRIANGLE_FAN,head,r,g,b);
  }
 }
