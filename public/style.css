@@ -60,3 +60,27 @@
     overflow-y:auto;
   }
 }
+
+/* Main-menu custom control editor */
+#custom-open{width:100%;margin-top:10px;min-height:46px}
+#custom-panel{margin-top:14px;padding:14px;border:1px solid #4d83b5;border-radius:15px;background:#0a1930;color:#eef7ff}
+#custom-panel h2{margin:0 0 6px;font-size:19px}
+#custom-panel p{font-size:12px;color:#b9cce2;margin:5px 0 12px}
+#custom-panel label{display:block;margin:10px 0 5px;color:#c5d2e4;font-size:11px;font-weight:900}
+#custom-panel select,#custom-panel input{width:100%;min-height:36px}
+#custom-panel input[type=range]{accent-color:#55cfff}
+#custom-panel input[type=color]{height:42px;padding:3px}
+#custom-panel button{width:100%;margin-top:9px}
+#custom-preview{height:220px;position:relative;overflow:hidden;border:1px dashed #6c9ac7;border-radius:12px;background:linear-gradient(135deg,#0b2542,#111a36);touch-action:none}
+#custom-preview:after{content:"DRAG CONTROLS";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#7898b8;font-size:11px;font-weight:900;pointer-events:none}
+#preview-joystick,#preview-boost{position:absolute;z-index:2;display:grid;place-items:center;left:22%;top:72%;transform:translate(-50%,-50%);touch-action:none;user-select:none;cursor:grab}
+#preview-joystick{width:76px;height:76px;border:3px solid #55cfff99;border-radius:50%;background:#55cfff33;color:#eafaff;font-size:34px}
+#preview-boost{left:78%;top:72%;width:62px;height:62px;border:3px solid #55cfff;border-radius:50%;background:#168bd7;color:#fff;font-size:28px}
+#custom-panel[hidden]{display:none!important}
+/* Keep map on the right and clear of the left joystick / keyboard. */
+#minimap-wrap{left:auto!important;right:12px!important;top:126px!important;width:88px!important;padding:4px!important}
+#minimap{width:76px!important;height:76px!important;margin:3px auto 0!important}
+@media(orientation:landscape) and (max-height:520px){
+ #minimap-wrap{top:112px!important;right:10px!important;width:82px!important}
+ #minimap{width:70px!important;height:70px!important}
+}
