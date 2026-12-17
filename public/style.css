@@ -4,3 +4,59 @@
 #board,.hud>div,#minimap-wrap{background:linear-gradient(145deg,#183451ee,#0b1b32ee);border-color:#4a8bd0;box-shadow:0 0 14px #187bff55}#boost{background:radial-gradient(circle at 35% 25%,#b8f7ff,#168bd7 60%,#07508d);border:3px solid #72e7ff;box-shadow:0 0 20px #00cfff99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;touch-action:none;user-select:none}#boost span{display:block;font-size:34px;line-height:36px}#boost small{font-size:10px;font-weight:1000;text-shadow:0 1px 4px #000}@media(orientation:landscape) and (max-height:520px){#boost span{font-size:25px;line-height:27px}}
 
 #multiplier-timer{display:block;position:relative;z-index:40;padding:10px 14px;border:2px solid #ffdc69;border-radius:12px;background:linear-gradient(135deg,#7132a8,#24134f);color:#fff2a6;font-weight:1000;box-shadow:0 0 18px #d56cffaa;text-align:center;white-space:nowrap}#multiplier-timer[hidden]{display:none!important}#multiplier-timer b{font-size:20px;color:#fff}
+
+
+/* Menu remains scrollable on short screens and after rotation. */
+#menu{
+  max-height:calc(100vh - 24px);
+  max-height:calc(100dvh - 24px);
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+}
+/* Compact map and boost controls; keep them in separate corners. */
+#minimap-wrap{
+  top:148px;
+  right:12px;
+  width:108px;
+  padding:5px;
+}
+#minimap{
+  width:96px;
+  height:96px;
+  margin:3px auto 0;
+}
+#boost{
+  width:76px;
+  height:76px;
+  right:14px;
+  bottom:14px;
+}
+#boost span{font-size:27px;line-height:29px}
+#boost small{font-size:9px}
+@media(orientation:landscape){
+  #minimap-wrap{
+    top:72px;
+    left:12px;
+    right:auto;
+    width:96px;
+    padding:4px;
+  }
+  #minimap{width:84px;height:84px}
+  #boost{
+    width:64px;
+    height:64px;
+    right:12px;
+    bottom:12px;
+  }
+  #boost span{font-size:23px;line-height:25px}
+}
+@media(orientation:landscape) and (max-height:520px){
+  #menu{
+    margin:2vh auto;
+    max-height:96vh;
+    max-height:96dvh;
+    overflow-y:auto;
+  }
+}
