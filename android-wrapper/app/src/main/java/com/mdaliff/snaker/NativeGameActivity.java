@@ -3,22 +3,17 @@ package com.mdaliff.snaker;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.Handler;
-import android.view.MotionEvent;
-import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.TextView;
-import android.graphics.Color;
-import android.view.Gravity;
-import android.widget.FrameLayout.LayoutParams;
-import android.widget.Toast;
-import android.opengl.GLSurfaceView;
+import android.graphics.*;
+import android.view.*;
+import android.widget.*;
+import android.graphics.drawable.GradientDrawable;
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.net.URI;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.util.*;
 
 public class NativeGameActivity extends Activity {
     static { System.loadLibrary("snaker_native"); }
@@ -28,105 +23,141 @@ public class NativeGameActivity extends Activity {
     private volatile float angle = 0f;
     private volatile boolean boost = false;
     private volatile String playerId = "";
-    private TextView status;
-    private boolean running = true;
+    private TextView status, scoreView;
+    private FrameLayout root, gameLayer;
+    private EditText nameInput;
+    private Spinner skinPicker;
+    private boolean running = true, online = false, playing = false;
+    private final Random random = new Random(731);
+    private final ArrayList<float[]> localTrail = new ArrayList<>();
+    private final ArrayList<float[]> localFoods = new ArrayList<>();
+    private float localX=16800, localY=16800;
+    private int localScore=0, localLength=90;
+    private String selectedSkin="#9be34d";
+    private final String[] skins={"#9be34d","#52d9ef","#a78bfa","#ff9b4a","#ff78b7","#ffd45a"};
+    private final String[] skinNames={"Lime","Cyan","Violet","Orange","Pink","Gold"};
 
-    private native void nativeSetWorld(float[] players, float[] trails, float[] foods,
-        float cameraX, float cameraY, float worldWidth, float worldHeight);
+    private native void nativeSetWorld(float[] players,float[] trails,float[] foods,float cameraX,float cameraY,float worldWidth,float worldHeight);
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
-        surface = new GLSurfaceView(this);
-        surface.setEGLContextClientVersion(2);
-        surface.setRenderer(new SnakerRenderer(this));
-        surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
-        FrameLayout root = new FrameLayout(this);
-        root.addView(surface, new LayoutParams(-1, -1));
-        status = new TextView(this);
-        status.setText("Connecting to Snaker...");
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(14);
-        status.setPadding(18, 12, 18, 12);
-        status.setBackgroundColor(0x99051020);
-        LayoutParams label = new LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        root.addView(status, label);
-        setContentView(root);
-        surface.setOnTouchListener((v, e) -> {
-            float x=e.getX(), y=e.getY(), w=v.getWidth(), h=v.getHeight();
-            if (e.getAction()==MotionEvent.ACTION_DOWN || e.getAction()==MotionEvent.ACTION_MOVE) {
-                if (x < w*0.48f && y > h*0.48f) {
-                    angle=(float)Math.atan2(y-h*0.76f,x-w*0.20f);
-                    boost=false;
-                } else if (x > w*0.62f && y > h*0.55f) boost=true;
-                return true;
-            }
-            if (e.getAction()==MotionEvent.ACTION_UP || e.getAction()==MotionEvent.ACTION_CANCEL) {
-                boost=false;
-                return true;
-            }
-            return true;
-        });
-        connect();
-        handler.post(sendLoop);
+        getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);
+        getWindow().setFlags(1024,1024);
+        showMenu();
     }
 
-    private void connect() {
-        try {
-            String name=URLEncoder.encode(getIntent().getStringExtra("name")==null?"Player":getIntent().getStringExtra("name"), "UTF-8");
-            String skin=getIntent().getStringExtra("skin");
-            if (skin==null || !skin.matches("#[0-9a-fA-F]{6}")) skin="#9be34d";
-            socket=new WebSocketClient(new URI("wss://snaker.mdaliff071.workers.dev/ws?name="+name+"&skin="+skin)) {
-                @Override public void onOpen(ServerHandshake h) { runOnUiThread(()->status.setText("ONLINE • left: steer • right: boost")); }
-                @Override public void onMessage(String message) { handleMessage(message); }
-                @Override public void onClose(int code,String reason,boolean remote) { runOnUiThread(()->status.setText("Disconnected")); }
-                @Override public void onError(Exception ex) { runOnUiThread(()->status.setText("Connection error")); }
-            };
-            socket.connect();
-        } catch(Exception e) { status.setText("Cannot connect"); }
+    private GradientDrawable panel(int color,int stroke) {
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{color,0xff101b32});
+        d.setCornerRadius(dp(18)); d.setStroke(dp(1),stroke); return d;
     }
-
-    private void handleMessage(String raw) {
-        try {
-            JSONObject root=new JSONObject(raw);
-            String type=root.optString("type");
-            if ("welcome".equals(type)) { playerId=root.optString("id"); return; }
-            if ("gameover".equals(type)) { runOnUiThread(()->Toast.makeText(this,"Game over: collision",Toast.LENGTH_SHORT).show()); return; }
-            if (!"state".equals(type)) return;
-            JSONArray all=root.optJSONArray("visiblePlayers");
-            if (all==null) all=root.optJSONArray("players");
-            JSONArray foodsJson=root.optJSONArray("foods");
-            java.util.ArrayList<Float> p=new java.util.ArrayList<>(), t=new java.util.ArrayList<>(), f=new java.util.ArrayList<>();
-            float cx=16800,cy=16800;
-            for(int i=0;i<all.length();i++) {
-                JSONObject o=all.optJSONObject(i); if(o==null) continue;
-                JSONArray trail=o.optJSONArray("trail");
-                int offset=t.size()/2, count=trail==null?0:trail.length();
-                if(trail!=null) for(int j=0;j<count;j++){JSONArray pt=trail.optJSONArray(j);if(pt!=null&&pt.length()>=2){t.add((float)pt.optDouble(0));t.add((float)pt.optDouble(1));}}
-                String c=o.optString("skin","#9be34d");
-                int rgb; try{rgb=Color.parseColor(c);}catch(Exception ex){rgb=Color.GREEN;}
-                p.add((float)o.optDouble("x"));p.add((float)o.optDouble("y"));
-                p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);
-                p.add((float)o.optDouble("angle"));p.add((float)offset);p.add((float)count);
-                if(o.optString("id").equals(playerId)){cx=(float)o.optDouble("x");cy=(float)o.optDouble("y");}
-            }
-            if(foodsJson!=null) for(int i=0;i<foodsJson.length();i++){
-                JSONObject o=foodsJson.optJSONObject(i);if(o==null)continue;
-                int rgb;try{rgb=Color.parseColor(o.optString("color","#55e7ff"));}catch(Exception ex){rgb=Color.CYAN;}
-                f.add((float)o.optDouble("x"));f.add((float)o.optDouble("y"));f.add((float)o.optDouble("r",5));
-                f.add(Color.red(rgb)/255f);f.add(Color.green(rgb)/255f);f.add(Color.blue(rgb)/255f);
-            }
-            nativeSetWorld(toArray(p),toArray(t),toArray(f),cx,cy,
-                (float)root.optJSONObject("world").optDouble("w",33600),
-                (float)root.optJSONObject("world").optDouble("h",33600));
-        } catch(Exception ignored) {}
+    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
+    private TextView text(String s,int size,int color,boolean bold){
+        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
+        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;
     }
+    private Button button(String label,int color){
+        Button b=new Button(this);b.setText(label);b.setTextColor(Color.WHITE);b.setTextSize(14);
+        b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{color,0xff1765a5});
+        bg.setCornerRadius(dp(14));b.setBackground(bg);return b;
+    }
+    private void showMenu(){
+        playing=false;online=false;boost=false;
+        if(socket!=null){socket.close();socket=null;}
+        FrameLayout menuRoot=new FrameLayout(this);
+        menuRoot.setBackgroundColor(0xff071329);
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(24),dp(22),dp(24),dp(22));card.setBackground(panel(0xff163452,0xff3679b6));
+        TextView title=text("SNAKER",34,Color.WHITE,true);title.setGravity(Gravity.CENTER);
+        TextView subtitle=text("MULTIPLAYER ARENA",11,0xff77dfff,true);subtitle.setGravity(Gravity.CENTER);
+        TextView tagline=text("Eat food • Grow longer • Boost fast",14,0xffc9def4,false);tagline.setGravity(Gravity.CENTER);
+        nameInput=new EditText(this);nameInput.setSingleLine(true);nameInput.setHint("Enter player name");nameInput.setTextColor(Color.WHITE);nameInput.setHintTextColor(0xff9ab2ca);nameInput.setTextSize(16);nameInput.setPadding(dp(12),0,dp(12),0);nameInput.setBackground(panel(0xff0b1c33,0xff42658a));
+        skinPicker=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,skinNames);skinPicker.setAdapter(adapter);
+        Button offline=button("PLAY OFFLINE",0xff1489bf);
+        Button onlineBtn=button("PLAY ONLINE",0xff248b43);
+        TextView note=text("Offline: play without internet\nOnline: join the shared Snaker server",12,0xffa9c7e5,false);note.setGravity(Gravity.CENTER);
+        status=text("Ready",12,0xff8fe5ff,false);status.setGravity(Gravity.CENTER);
+        card.addView(title);card.addView(subtitle);card.addView(tagline,new LinearLayout.LayoutParams(-1,dp(38)));
+        addGap(card,dp(12));card.addView(nameInput,new LinearLayout.LayoutParams(-1,dp(50)));
+        addGap(card,dp(10));card.addView(skinPicker,new LinearLayout.LayoutParams(-1,dp(48)));
+        addGap(card,dp(16));card.addView(offline,new LinearLayout.LayoutParams(-1,dp(52)));
+        addGap(card,dp(8));card.addView(onlineBtn,new LinearLayout.LayoutParams(-1,dp(52)));
+        addGap(card,dp(10));card.addView(note);addGap(card,dp(8));card.addView(status);
+        FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(410)),-2,Gravity.CENTER);
+        menuRoot.addView(card,cp);setContentView(menuRoot);
+        offline.setOnClickListener(v->{selectedSkin=skins[Math.max(0,skinPicker.getSelectedItemPosition())];startGame(false);});
+        onlineBtn.setOnClickListener(v->{selectedSkin=skins[Math.max(0,skinPicker.getSelectedItemPosition())];startGame(true);});
+    }
+    private void addGap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
 
-    private float[] toArray(java.util.ArrayList<Float> a){float[] r=new float[a.size()];for(int i=0;i<r.length;i++)r[i]=a.get(i);return r;}
-    private final Runnable sendLoop=new Runnable(){public void run(){
-        if(!running)return;
-        try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+"}");}catch(Exception ignored){}
-        handler.postDelayed(this,50);
-    }};
-    @Override protected void onDestroy(){running=false;handler.removeCallbacks(sendLoop);if(socket!=null)socket.close();super.onDestroy();}
+    private void startGame(boolean useOnline){
+        online=useOnline;playing=true;localScore=0;localLength=90;angle=0;boost=false;playerId="";
+        localX=16800;localY=16800;localTrail.clear();localFoods.clear();
+        for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*5.5f,localY});
+        for(int i=0;i<95;i++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,10+random.nextFloat()*5,0.95f,0.48f,0.18f});
+        surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);surface.setRenderer(new SnakerRenderer(this));surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
+        FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(12),dp(12),0,0);gameLayer.addView(hud,hp);
+        status=text(useOnline?"Connecting…":"OFFLINE MODE",11,Color.WHITE,true);status.setPadding(dp(10),dp(7),dp(10),dp(7));status.setBackground(panel(0xdd102b49,0xff328bd0));
+        FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);sp.topMargin=dp(12);gameLayer.addView(status,sp);
+        Button back=button("MENU",0xff334f70);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(82),dp(46),Gravity.TOP|Gravity.RIGHT);bp.setMargins(0,dp(10),dp(10),0);gameLayer.addView(back,bp);back.setOnClickListener(v->showMenu());
+        Joystick joy=new Joystick();FrameLayout.LayoutParams jp=new FrameLayout.LayoutParams(dp(142),dp(142),Gravity.BOTTOM|Gravity.LEFT);jp.setMargins(dp(18),0,0,dp(18));gameLayer.addView(joy,jp);
+        Button boostButton=button("⚡\nBOOST",0xff087fb9);boostButton.setTextSize(14);FrameLayout.LayoutParams zp=new FrameLayout.LayoutParams(dp(88),dp(88),Gravity.BOTTOM|Gravity.RIGHT);zp.setMargins(0,0,dp(24),dp(26));gameLayer.addView(boostButton,zp);
+        boostButton.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){boost=true;v.setScaleX(.94f);v.setScaleY(.94f);}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){boost=false;v.setScaleX(1);v.setScaleY(1);}return true;});
+        setContentView(gameLayer);
+        if(useOnline)connect();else status.setText("OFFLINE • READY");
+        handler.removeCallbacks(sendLoop);handler.post(sendLoop);
+    }
+    private class Joystick extends View {
+        Paint p=new Paint(3);float cx,cy,knobX,knobY;boolean active=false;
+        Joystick(){super(NativeGameActivity.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        protected void onDraw(Canvas c){float r=Math.min(getWidth(),getHeight())*.46f;cx=getWidth()/2f;cy=getHeight()/2f;p.setColor(0x5536bdf4);p.setStyle(Paint.Style.FILL);c.drawCircle(cx,cy,r,p);p.setColor(0xaa83dcff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));c.drawCircle(cx,cy,r,p);p.setStyle(Paint.Style.FILL);p.setColor(0xffd9f4ff);float k=active?Math.min(r*.55f,(float)Math.hypot(knobX-cx,knobY-cy)):0;c.drawCircle(active?knobX:cx,active?knobY:cy,dp(25),p);p.setColor(0x8846a9dc);c.drawCircle(active?knobX:cx,active?knobY:cy,dp(17),p);}
+        public boolean onTouchEvent(android.view.MotionEvent e){float x=e.getX(),y=e.getY();if(e.getAction()==MotionEvent.ACTION_DOWN||e.getAction()==MotionEvent.ACTION_MOVE){float dx=x-getWidth()/2f,dy=y-getHeight()/2f,len=(float)Math.hypot(dx,dy),max=getWidth()*.38f,k=len>max?max/len:1;knobX=getWidth()/2f+dx*k;knobY=getHeight()/2f+dy*k;angle=(float)Math.atan2(dy,dx);active=true;invalidate();return true;}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){active=false;invalidate();return true;}return true;}
+    }
+    private void connect(){
+        try{
+            String raw=nameInput.getText().toString().trim();if(raw.length()==0)raw="Player";
+            String name=URLEncoder.encode(raw.length()>16?raw.substring(0,16):raw,"UTF-8");
+            socket=new WebSocketClient(new URI("wss://snaker.mdaliff071.workers.dev/ws?name="+name+"&skin="+selectedSkin)){
+                public void onOpen(ServerHandshake h){runOnUiThread(()->status.setText("ONLINE • CONNECTED"));}
+                public void onMessage(String m){handleMessage(m);}
+                public void onClose(int c,String r,boolean remote){runOnUiThread(()->{if(playing)status.setText("DISCONNECTED");});}
+                public void onError(Exception e){runOnUiThread(()->{if(playing)status.setText("CONNECTION ERROR");});}
+            };socket.connect();
+        }catch(Exception e){status.setText("CONNECTION FAILED");}
+    }
+    private void handleMessage(String raw){
+        try{
+            JSONObject root=new JSONObject(raw);String type=root.optString("type");
+            if("welcome".equals(type)){playerId=root.optString("id");return;}
+            if("gameover".equals(type)){runOnUiThread(()->status.setText("GAME OVER • MENU"));return;}
+            if(!"state".equals(type))return;
+            JSONArray all=root.optJSONArray("visiblePlayers");if(all==null)all=root.optJSONArray("players");if(all==null)return;
+            JSONArray foodsJson=root.optJSONArray("foods");ArrayList<Float> p=new ArrayList<>(),t=new ArrayList<>(),f=new ArrayList<>();float cx=16800,cy=16800;
+            for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;JSONArray tr=o.optJSONArray("trail");int off=t.size()/2,cnt=tr==null?0:tr.length();if(tr!=null)for(int j=0;j<cnt;j++){JSONArray pt=tr.optJSONArray(j);if(pt!=null&&pt.length()>=2){t.add((float)pt.optDouble(0));t.add((float)pt.optDouble(1));}}
+                int rgb;try{rgb=Color.parseColor(o.optString("skin","#9be34d"));}catch(Exception ex){rgb=Color.GREEN;}
+                p.add((float)o.optDouble("x"));p.add((float)o.optDouble("y"));p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);p.add((float)o.optDouble("angle"));p.add((float)off);p.add((float)cnt);
+                if(o.optString("id").equals(playerId)){cx=(float)o.optDouble("x");cy=(float)o.optDouble("y");final int sc=o.optInt("score");runOnUiThread(()->scoreView.setText("SCORE  "+sc));}
+            }
+            if(foodsJson!=null)for(int i=0;i<foodsJson.length();i++){JSONObject o=foodsJson.optJSONObject(i);if(o==null)continue;int rgb;try{rgb=Color.parseColor(o.optString("color","#ff9b4a"));}catch(Exception ex){rgb=Color.YELLOW;}f.add((float)o.optDouble("x"));f.add((float)o.optDouble("y"));f.add((float)o.optDouble("r",9));f.add(Color.red(rgb)/255f);f.add(Color.green(rgb)/255f);f.add(Color.blue(rgb)/255f);}
+            JSONObject world=root.optJSONObject("world");float ww=world==null?33600:(float)world.optDouble("w",33600),wh=world==null?33600:(float)world.optDouble("h",33600);
+            nativeSetWorld(array(p),array(t),array(f),cx,cy,ww,wh);
+        }catch(Exception ignored){}
+    }
+    private float[] array(ArrayList<Float> a){float[] r=new float[a.size()];for(int i=0;i<r.length;i++)r[i]=a.get(i);return r;}
+    private void offlineTick(){
+        float speed=boost?8.5f:4.4f;localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
+        localX=Math.max(80,Math.min(33520,localX));localY=Math.max(80,Math.min(33520,localY));
+        localTrail.add(0,new float[]{localX,localY});while(localTrail.size()>localLength)localTrail.remove(localTrail.size()-1);
+        for(int i=localFoods.size()-1;i>=0;i--){float[] f=localFoods.get(i);if(Math.hypot(localX-f[0],localY-f[1])<24){localFoods.remove(i);localScore+=10;localLength+=3;localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,11,0.95f,0.48f,0.18f});}}
+        ArrayList<Float> tr=new ArrayList<>();for(float[] pt:localTrail){tr.add(pt[0]);tr.add(pt[1]);}
+        float[] players={localX,localY,Color.red(Color.parseColor(selectedSkin))/255f,Color.green(Color.parseColor(selectedSkin))/255f,Color.blue(Color.parseColor(selectedSkin))/255f,angle,0,localTrail.size()};
+        ArrayList<Float> f=new ArrayList<>();for(float[] food:localFoods)for(float v:food)f.add(v);
+        nativeSetWorld(players,array(tr),array(f),localX,localY,33600,33600);
+        scoreView.setText("SCORE  "+localScore);
+    }
+    private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
+    @Override protected void onDestroy(){running=false;playing=false;handler.removeCallbacks(sendLoop);if(socket!=null)socket.close();super.onDestroy();}
+    @Override public void onBackPressed(){if(playing)showMenu();else super.onBackPressed();}
 }
