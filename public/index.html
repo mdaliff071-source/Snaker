@@ -26,30 +26,4 @@
    <button id="custom-close" class="secondary">DONE</button>
   </div>
  </div>
-</section></main><section id="custom-panel" hidden>
- <div id="custom-editor">
-  <div id="custom-editor-title">CUSTOM GAME UI EDITOR</div>
-  <div id="custom-stage">
-   <div class="edit-item" data-ui="score">SCORE 12345</div>
-   <div class="edit-item" data-ui="timer">×10 BOOST 60s</div>
-   <div class="edit-item" data-ui="board">LEADERBOARD<br>1. Player<br>2. Snake</div>
-   <div class="edit-item" data-ui="map">MAP<br>◉</div>
-   <div class="edit-item" data-ui="joystick">●</div>
-   <div class="edit-item" data-ui="boost">⚡<small>BOOST</small></div>
-   <div class="edit-item" data-ui="keyboard">⌨</div>
-   <div class="edit-item" data-ui="connection">ONLINE</div>
-   <div class="edit-item" data-ui="back">MENU</div>
-   <button class="edit-item editor-action" data-ui="save">SAVE</button>
-   <button class="edit-item editor-action" data-ui="done">DONE</button>
-  </div>
-  <div id="custom-tools">
-   <label>SELECT UI <select id="custom-target"></select></label>
-   <label>SIZE <input id="custom-size" type="range" min="24" max="220" value="80"></label>
-   <label>ROTATE <input id="custom-rotation" type="range" min="-180" max="180" value="0"></label>
-   <label>COLOUR <input id="custom-color" type="color" value="#55cfff"></label>
-   <button id="custom-reset" class="secondary">RESET</button>
-   <button id="custom-save" class="secondary">SAVE</button>
-   <button id="custom-close" class="secondary">DONE</button>
-  </div>
- </div>
 </section><section id="game" hidden><canvas id="arena"></canvas><div class="hud"><div id="score-panel">Score <b id="score">0</b></div><div id="multiplier-timer" hidden>×10 <b>60s</b></div><button id="back">MENU</button></div><div id="board"><b>LEADERBOARD</b><ol id="players"></ol></div><div id="minimap-wrap"><b>MAP</b><canvas id="minimap" width="140" height="140"></canvas></div><div id="joystick"><i></i></div><button id="boost" aria-label="Boost"><span>⚡</span><small>BOOST</small></button><div id="connection">Connecting…</div></section><script src="/game.js" defer></script></body></html>
