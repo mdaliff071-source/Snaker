@@ -1,0 +1,65 @@
+name: Verify Snaker Website and Multiplayer Worker
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - native-armv7-port
+    paths:
+      - 'worker.js'
+      - 'public/index.html'
+      - 'public/game-legacy.js'
+      - '.github/workflows/verify-worker.yml'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify website is served
+        run: |
+          node --input-type=module <<'NODE'
+          const url = "https://snaker.mdaliff071.workers.dev/";
+          const response = await fetch(url);
+          if (!response.ok) throw new Error("Website HTTP status: " + response.status);
+          const html = await response.text();
+          if (!html.includes("/game-legacy.js")) throw new Error("Website HTML does not load game-legacy.js");
+          console.log("Website OK:", response.status, "and legacy game script reference found");
+          NODE
+      - name: Verify two WebSocket clients share one game room
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = "wss://snaker.mdaliff071.workers.dev/ws";
+          const clients = [
+            new WebSocket(endpoint + "?name=CI-Website-Test&skin=%239be34d"),
+            new WebSocket(endpoint + "?name=CI-Second-Client&skin=%2352d9ef")
+          ];
+          const joined = new Set();
+          const sharedState = new Set();
+          let finished = false;
+          const finish = (error) => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            for (const ws of clients) { try { ws.close(); } catch {} }
+            if (error) { console.error(error); process.exitCode = 1; }
+            else console.log("WebSocket OK: both clients received the same room state with 2 players");
+          };
+          const timer = setTimeout(() => finish(new Error("Timed out waiting for two-player room state")), 20000);
+          clients.forEach((ws, index) => {
+            ws.addEventListener("message", event => {
+              let msg;
+              try { msg = JSON.parse(event.data); } catch { return; }
+              if (msg.type === "welcome") {
+                joined.add(index);
+                ws.send(JSON.stringify({ angle: index ? 1.2 : 0.2, boost: false }));
+              }
+              if (msg.type === "state" && Array.isArray(msg.players) && msg.players.length >= 2) {
+                sharedState.add(index);
+              }
+              if (joined.size === 2 && sharedState.size === 2) finish();
+            });
+            ws.addEventListener("error", () => finish(new Error("WebSocket connection failed for client " + index)));
+          });
+          NODE
