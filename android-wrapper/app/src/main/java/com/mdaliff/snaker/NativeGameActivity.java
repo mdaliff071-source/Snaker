@@ -101,8 +101,8 @@ public class NativeGameActivity extends Activity {
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
         saveData.edit().putString("player_name",savedName).putString("skin",selectedSkin).apply();
-        online=useOnline;playing=true;localScore=0;localLength=90;angle=0;boost=false;playerId="";
-        localX=16800;localY=16800;localTrail.clear();localFoods.clear();
+        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;onlineTrails.clear();localScore=0;localLength=90;angle=0;boost=false;playerId="";
+        localX=16800;localY=16800;localTrail.clear();localFoods.clear();nativeSetWorld(new float[0],new float[0],new float[0],localX,localY,33600,33600);
         for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*5.5f,localY});
         for(int i=0;i<95;i++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,10+random.nextFloat()*5,0.95f,0.48f,0.18f});
         surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);surface.setRenderer(new SnakerRenderer(this));surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
