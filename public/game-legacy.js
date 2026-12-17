@@ -60,7 +60,7 @@
         headSprite.onerror = () => setStatus("Head PNG decode failed");
         bodySprite.onerror = () => setStatus("Body PNG decode failed");
         headSprite.src = "data:image/png;base64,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";
-        bodySprite.src = "data:image/png;base64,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";
+        bodySprite.src = "/body.png";
         backgroundTile.width = 1280;
         backgroundTile.height = 720;
         {
@@ -452,6 +452,8 @@
         }
         applyGameUI();
         nameInput.value = localStorage.getItem("snaker-name") || "";
+        skinInput.value = localStorage.getItem("snaker-skin") || skinInput.value;
+        skinInput.addEventListener("change", () => localStorage.setItem("snaker-skin", skinInput.value));
         function resize() {
           const d = Math.min(devicePixelRatio || 1, 1);
           canvas.width = Math.floor(innerWidth * d);
@@ -567,6 +569,7 @@
           if (playing) return;
           const name = (nameInput.value.trim() || "Player").slice(0, 16);
           localStorage.setItem("snaker-name", name);
+          localStorage.setItem("snaker-skin", skinInput.value);
           const scheme = location.protocol === "https:" ? "wss" : "ws";
           socket = new WebSocket(scheme + "://" + location.host + "/ws?name=" + encodeURIComponent(name) + "&skin=" + encodeURIComponent(skinInput.value));
           setStatus("Connecting\u2026");
@@ -914,16 +917,19 @@
             if (hiddenSnakes.has(p.id)) continue;
             const trail = p.trail || [], growth = snakeGrowth(p.score);
             const tintedBody = tintedSprite(bodySprite, p.skin);
-            for (let i = trail.length - 1; i >= 0; i -= 3) {
-              const pt = trail[i], r = 15 * growth;
-              if (tintedBody) {
-                ctx.drawImage(tintedBody, pt[0] - r * 1.5, pt[1] - r * 1.5, r * 3, r * 3);
-              } else {
-                ctx.fillStyle = p.skin;
-                ctx.beginPath();
-                ctx.arc(pt[0], pt[1], 9 * growth, 0, Math.PI * 2);
-                ctx.fill();
-              }
+            if (trail.length > 1) {
+              ctx.save();
+              ctx.lineCap = "round";
+              ctx.lineJoin = "round";
+              ctx.lineWidth = 26 * growth;
+              ctx.shadowColor = p.skin;
+              ctx.shadowBlur = 7;
+              ctx.strokeStyle = tintedBody ? ctx.createPattern(tintedBody, "repeat") : p.skin;
+              ctx.beginPath();
+              ctx.moveTo(trail[0][0], trail[0][1]);
+              for (let i = 1; i < trail.length; i++) ctx.lineTo(trail[i][0], trail[i][1]);
+              ctx.stroke();
+              ctx.restore();
             }
             drawBoostGas(p, performance.now());
             ctx.save();
