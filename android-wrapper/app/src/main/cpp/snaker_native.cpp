@@ -8,7 +8,7 @@
 static std::mutex dataMutex;
 static std::vector<float> players,trails,foods;
 static float camX=16800,camY=16800;
-static GLuint program=0,headTex=0,bodyTex=0;
+static GLuint program=0,headTex=0,bodyTex=0,bgTex=0;
 static GLint colorLoc=-1,viewLoc=-1,useTexLoc=-1;
 static const char* vs="attribute vec2 aPos; attribute vec2 aUV; uniform vec4 uView; varying vec2 vUV; void main(){vec2 p=(aPos-uView.xy)/uView.zw;gl_Position=vec4(p.x,-p.y,0.0,1.0);vUV=aUV;}";
 static const char* fs="precision mediump float; uniform vec4 uColor; uniform sampler2D uTexture; uniform float uUseTex; varying vec2 vUV; void main(){vec4 c=uColor;if(uUseTex>0.5)c*=texture2D(uTexture,vUV);gl_FragColor=c;}";
@@ -32,6 +32,7 @@ static std::vector<float> ribbon(const std::vector<float>& pts,int off,int count
  for(int i=0;i<count;i++){int a=std::max(0,i-1),b=std::min(count-1,i+1);float dx=pts[(off+b)*2]-pts[(off+a)*2],dy=pts[(off+b)*2+1]-pts[(off+a)*2+1],len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}float nx=-dy/len,ny=dx/len,x=pts[(off+i)*2],y=pts[(off+i)*2+1];v.push_back(x+nx*radius);v.push_back(y+ny*radius);v.push_back(x-nx*radius);v.push_back(y-ny*radius);float u=(float)i/(count-1);uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);}
  return v;
 }
+extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetBackground(JNIEnv* env,jclass,jintArray px,jint w,jint h){if(bgTex)glDeleteTextures(1,&bgTex);bgTex=makeTexture(env,px,w,h);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetTextures(JNIEnv* env,jclass,jintArray h,jint hw,jint hh,jintArray b,jint bw,jint bh){initGL();if(headTex)glDeleteTextures(1,&headTex);if(bodyTex)glDeleteTextures(1,&bodyTex);headTex=makeTexture(env,h,hw,hh);bodyTex=makeTexture(env,b,bw,bh);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetWorld(JNIEnv* env,jobject,jfloatArray p,jfloatArray t,jfloatArray f,jfloat cx,jfloat cy,jfloat,jfloat){
  std::lock_guard<std::mutex> lock(dataMutex);auto cp=[&](jfloatArray a,std::vector<float>& o){jsize n=a?env->GetArrayLength(a):0;o.resize(n);if(n)env->GetFloatArrayRegion(a,0,n,o.data());};cp(p,players);cp(t,trails);cp(f,foods);camX=cx;camY=cy;
@@ -40,6 +41,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  initGL();glViewport(0,0,w,h);glClearColor(.012f,.035f,.105f,1);glClear(GL_COLOR_BUFFER_BIT);
  float aspect=(float)w/std::max(1,h),hh=850,hw=hh*aspect;std::vector<float> p,t,f;{std::lock_guard<std::mutex> lock(dataMutex);p=players;t=trails;f=foods;}
  glUseProgram(program);glUniform4f(viewLoc,camX,camY,hw,hh);
+ if(bgTex){std::vector<float> bg={camX-hw,camY-hh,camX+hw,camY-hh,camX-hw,camY+hh,camX+hw,camY+hh};std::vector<float> uv={0,0,1,0,0,1,1,1};drawTextured(bg,uv,GL_TRIANGLE_STRIP,bgTex,1,1,1);}
  // Neon arena grid and tiny stars, rendered in world space around the camera.
  std::vector<float> grid;float left=camX-hw,right=camX+hw,top=camY-hh,bottom=camY+hh;
  float sx=floorf(left/100.0f)*100.0f,sy=floorf(top/100.0f)*100.0f;
