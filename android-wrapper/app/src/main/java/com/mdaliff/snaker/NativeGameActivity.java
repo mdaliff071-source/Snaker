@@ -39,7 +39,7 @@ public class NativeGameActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
         surface = new GLSurfaceView(this);
         surface.setEGLContextClientVersion(2);
-        surface.setRenderer(new SnakerRenderer());
+        surface.setRenderer(new SnakerRenderer(this));
         surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         FrameLayout root = new FrameLayout(this);
         root.addView(surface, new LayoutParams(-1, -1));
