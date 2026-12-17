@@ -128,3 +128,7 @@
 #custom-tools{z-index:5;min-height:190px}
 .editor-clone{z-index:6!important}
 @media(max-height:650px){#custom-stage{top:50%;height:min(100dvh,177.78vw)}#custom-stage.preview-landscape{height:min(100dvh,56.25vw)}#custom-tools{min-height:170px}}
+
+#custom-new-name{min-height:27px;height:27px;padding:3px 6px;background:#26384e;color:#fff;border:1px solid #526987;border-radius:6px}
+#custom-tools label:nth-child(2){grid-column:span 3}
+.editor-clone[data-ui^="custom-"]{border:2px solid var(--ui-color,#55cfff);border-radius:10px;background:#173957;color:white}
