@@ -37,9 +37,6 @@
 #boost small{font-size:9px}
 @media(orientation:landscape){
   #minimap-wrap{
-    top:72px;
-    left:12px;
-    right:auto;
     width:96px;
     padding:4px;
   }
