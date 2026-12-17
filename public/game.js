@@ -2,17 +2,17 @@
 const customPanel=$("custom-panel"),stage=$("custom-stage"),target=$("custom-target"),widthInput=$("custom-width"),heightInput=$("custom-height"),rotationInput=$("custom-rotation"),colorInput=$("custom-color");
 const uiNames={score:"Score",timer:"Multiplier timer",board:"Leaderboard",map:"Minimap",joystick:"Joystick",boost:"Air Boost",keyboard:"Keyboard button",connection:"Connection status",back:"Menu button",save:"Save button",done:"Done button"};
 const defaults={
- score:{x:.50,y:.07,width:132,height:58,rotation:0,color:"#ffffff"},timer:{x:.34,y:.07,width:118,height:58,rotation:0,color:"#fff2a6"},
- board:{x:.15,y:.13,width:190,height:126,rotation:0,color:"#eaf2ff"},map:{x:.84,y:.24,width:108,height:108,rotation:0,color:"#dce8f6"},
- joystick:{x:.13,y:.80,width:150,height:150,rotation:0,color:"#55cfff"},boost:{x:.89,y:.82,width:76,height:76,rotation:0,color:"#168bd7"},
- keyboard:{x:.08,y:.38,width:74,height:74,rotation:0,color:"#69cfff"},connection:{x:.50,y:.94,width:100,height:28,rotation:0,color:"#d4deed"},
- back:{x:.91,y:.06,width:100,height:64,rotation:0,color:"#ffffff"},save:{x:.27,y:.86,width:110,height:58,rotation:0,color:"#9be34d"},done:{x:.73,y:.86,width:110,height:58,rotation:0,color:"#9be34d"}
+ score:{x:.50,y:.07,width:132,height:58,rotation:0,color:"#ffffff",enabled:true},timer:{x:.34,y:.07,width:118,height:58,rotation:0,color:"#fff2a6",enabled:true},
+ board:{x:.15,y:.13,width:190,height:126,rotation:0,color:"#eaf2ff",enabled:true},map:{x:.84,y:.24,width:108,height:108,rotation:0,color:"#dce8f6",enabled:true},
+ joystick:{x:.13,y:.80,width:150,height:150,rotation:0,color:"#55cfff",enabled:true},boost:{x:.89,y:.82,width:76,height:76,rotation:0,color:"#168bd7",enabled:true},
+ keyboard:{x:.08,y:.38,width:74,height:74,rotation:0,color:"#69cfff",enabled:true},connection:{x:.50,y:.94,width:100,height:28,rotation:0,color:"#d4deed",enabled:true},
+ back:{x:.91,y:.06,width:100,height:64,rotation:0,color:"#ffffff",enabled:true},save:{x:.27,y:.86,width:110,height:58,rotation:0,color:"#9be34d",enabled:true},done:{x:.73,y:.86,width:110,height:58,rotation:0,color:"#9be34d",enabled:true}
 };
 let uiConfig;
-try{uiConfig={...defaults,...JSON.parse(localStorage.getItem("snaker-full-ui")||"{}")};for(const k of Object.keys(defaults)){const old=uiConfig[k]||{};uiConfig[k]={...defaults[k],...old,width:old.width??old.size??defaults[k].width,height:old.height??old.size??defaults[k].height}}}catch{uiConfig=JSON.parse(JSON.stringify(defaults))}
+try{uiConfig={...defaults,...JSON.parse(localStorage.getItem("snaker-full-ui")||"{}")};for(const k of Object.keys(defaults)){const old=uiConfig[k]||{};uiConfig[k]={...defaults[k],...old,width:old.width??old.size??defaults[k].width,height:old.height??old.size??defaults[k].height,enabled:old.enabled!==false}}}catch{uiConfig=JSON.parse(JSON.stringify(defaults))}
 let editItems=[];let activeEdit="joystick",dragEdit=null;
 for(const [key,label] of Object.entries(uiNames)){const o=document.createElement("option");o.value=key;o.textContent=label;target.append(o)}
-const liveUI={score:"score-panel",timer:"multiplier-timer",board:"board",map:"minimap-wrap",joystick:"joystick",boost:"boost",connection:"connection",back:"back"};
+const liveUI={score:"score-panel",timer:"multiplier-timer",board:"board",map:"minimap-wrap",joystick:"joystick",boost:"boost",keyboard:"snaker-phone-key",connection:"connection",back:"back"};
 function copyVisual(source,clone){
  const a=getComputedStyle(source);
  for(let i=0;i<a.length;i++){const p=a[i];clone.style.setProperty(p,a.getPropertyValue(p),a.getPropertyPriority(p))}
@@ -20,19 +20,20 @@ function copyVisual(source,clone){
  for(let i=0;i<source.children.length&&i<clone.children.length;i++)copyVisual(source.children[i],clone.children[i]);
 }
 function buildEditorItems(){
- stage.querySelectorAll(".edit-item").forEach(e=>e.remove());
+ stage.replaceChildren();
  editItems=[];
  for(const key of Object.keys(uiNames)){
+  const cfg=uiConfig[key];if(!cfg.enabled)continue;
   let clone;
   if(key==="save"||key==="done"){clone=document.createElement("button");clone.textContent=key.toUpperCase();clone.className="secondary"}
   else{
-   const sourceId=liveUI[key]||(key==="keyboard"?"snaker-phone-key":null);
-   const source=sourceId?$(sourceId):null;
-   if(source){clone=source.cloneNode(true);copyVisual(source,clone);clone.removeAttribute("id");clone.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));clone.hidden=false;clone.removeAttribute("hidden")}
-   else continue;
+   const source=$(liveUI[key]);if(!source)continue;
+   clone=source.cloneNode(true);copyVisual(source,clone);clone.removeAttribute("id");clone.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));
+   clone.hidden=false;clone.removeAttribute("hidden");
+   if(key==="timer"){clone.hidden=false;clone.style.display="block";clone.innerHTML="×10 BOOST <b>60s</b>"}
+   if(key==="score")clone.innerHTML="Score <b>12345</b>";
+   if(key==="connection")clone.textContent="ONLINE";
    if(key==="map"){const src=source.querySelector("canvas"),dst=clone.querySelector("canvas");if(src&&dst){dst.width=src.width;dst.height=src.height;dst.getContext("2d").drawImage(src,0,0)}}
-   if(key==="timer"){clone.hidden=false;clone.style.display="block";clone.innerHTML="×10 <b>60s</b>"}
-   if(key==="score")clone.innerHTML="Score <b>0</b>";
   }
   clone.classList.add("editor-clone");clone.dataset.ui=key;stage.append(clone);editItems.push(clone);
  }
@@ -45,23 +46,26 @@ function buildEditorItems(){
 }
 function applyGameUI(){
  const map={score:$("score-panel"),timer:$("multiplier-timer"),board:$("board"),map:$("minimap-wrap"),joystick:$("joystick"),boost:$("boost"),keyboard:$("snaker-phone-key"),connection:$("connection"),back:$("back")};
- for(const [key,el] of Object.entries(map)){if(!el)continue;const v=uiConfig[key];el.style.position="absolute";el.style.left=(v.x*100)+"%";el.style.top=(v.y*100)+"%";el.style.right="auto";el.style.bottom="auto";el.style.width=v.width+"px";el.style.height=v.height+"px";el.style.transform="translate(-50%,-50%) rotate("+v.rotation+"deg)";el.style.color=v.color;if(key==="joystick"){el.style.borderColor=v.color;el.style.background=v.color+"33";knob.style.background=v.color}else if(key==="boost"){el.style.borderColor=v.color;el.style.background="radial-gradient(circle at 35% 25%, #ffffff, "+v.color+" 60%, #102b48)"}}
+ for(const [key,el] of Object.entries(map)){if(!el)continue;const v=uiConfig[key];el.hidden=v.enabled===false;if(v.enabled===false)continue;el.style.position="absolute";el.style.left=(v.x*100)+"%";el.style.top=(v.y*100)+"%";el.style.right="auto";el.style.bottom="auto";el.style.width=v.width+"px";el.style.height=v.height+"px";el.style.boxSizing="border-box";el.style.transform="translate(-50%,-50%) rotate("+v.rotation+"deg)";el.style.color=v.color;if(key==="joystick"){el.style.borderColor=v.color;el.style.background=v.color+"33";knob.style.background=v.color}else if(key==="boost"){el.style.borderColor=v.color;el.style.background="radial-gradient(circle at 35% 25%, #ffffff, "+v.color+" 60%, #102b48)"}}
 }
 function saveUI(){localStorage.setItem("snaker-full-ui",JSON.stringify(uiConfig));applyGameUI()}
 function renderEditor(){
- for(const el of editItems){const key=el.dataset.ui,v=uiConfig[key];el.style.left=(v.x*100)+"%";el.style.top=(v.y*100)+"%";el.style.width=v.width+"px";el.style.height=v.height+"px";el.style.transform="translate(-50%,-50%) rotate("+v.rotation+"deg)";if(key==="joystick"||key==="boost")el.style.borderColor=v.color;el.style.color=v.color}
+ for(const el of editItems){const key=el.dataset.ui,v=uiConfig[key];el.style.left=(v.x*100)+"%";el.style.top=(v.y*100)+"%";el.style.width=v.width+"px";el.style.height=v.height+"px";el.style.boxSizing="border-box";el.style.transform="translate(-50%,-50%) rotate("+v.rotation+"deg)";el.style.color=v.color;if(key==="joystick"||key==="boost")el.style.borderColor=v.color}
  const v=uiConfig[activeEdit];widthInput.value=v.width;heightInput.value=v.height;rotationInput.value=v.rotation;colorInput.value=v.color;
 }
 function openCustom(){menu.hidden=true;game.hidden=true;customPanel.hidden=false;buildEditorItems();renderEditor()}
 function closeCustom(){saveUI();customPanel.hidden=true;menu.hidden=false}
+function refreshEditor(){buildEditorItems();renderEditor()}
 $("custom-open").addEventListener("click",openCustom);$("custom-close").addEventListener("click",closeCustom);$("custom-save").addEventListener("click",saveUI);
-$("custom-reset").addEventListener("click",()=>{uiConfig=JSON.parse(JSON.stringify(defaults));renderEditor();saveUI()});
+$("custom-add").addEventListener("click",()=>{uiConfig[activeEdit].enabled=true;refreshEditor()});
+$("custom-delete").addEventListener("click",()=>{uiConfig[activeEdit].enabled=false;const next=Object.keys(uiNames).find(k=>uiConfig[k].enabled);if(next){activeEdit=next;target.value=next}refreshEditor()});
+$("custom-reset").addEventListener("click",()=>{uiConfig=JSON.parse(JSON.stringify(defaults));activeEdit="joystick";target.value=activeEdit;refreshEditor();saveUI()});
 target.addEventListener("change",()=>{activeEdit=target.value;renderEditor()});
 widthInput.addEventListener("input",()=>{uiConfig[activeEdit].width=Number(widthInput.value);renderEditor()});
 heightInput.addEventListener("input",()=>{uiConfig[activeEdit].height=Number(heightInput.value);renderEditor()});
 rotationInput.addEventListener("input",()=>{uiConfig[activeEdit].rotation=Number(rotationInput.value);renderEditor()});
 colorInput.addEventListener("input",()=>{uiConfig[activeEdit].color=colorInput.value;renderEditor()});
-function moveEdit(e){const r=stage.getBoundingClientRect(),v=uiConfig[dragEdit];v.x=Math.max(.03,Math.min(.97,(e.clientX-r.left)/r.width));v.y=Math.max(.04,Math.min(.96,(e.clientY-r.top)/r.height));renderEditor()}
+function moveEdit(e){const r=game.getBoundingClientRect(),v=uiConfig[dragEdit];v.x=Math.max(.01,Math.min(.99,(e.clientX-r.left)/r.width));v.y=Math.max(.01,Math.min(.99,(e.clientY-r.top)/r.height));renderEditor()}
 applyGameUI();
 nameInput.value=localStorage.getItem("snaker-name")||"";function resize(){const d=Math.min(devicePixelRatio||1,1);canvas.width=Math.floor(innerWidth*d);canvas.height=Math.floor(innerHeight*d);ctx.setTransform(d,0,0,d,0,0)}addEventListener("resize",resize);resize();function setStatus(t){$("status").textContent=t}
 const hiddenSnakes=new Set();
