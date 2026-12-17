@@ -124,3 +124,15 @@
 #custom-tools label:nth-child(5){grid-column:span 3}
 #custom-tools #custom-add,#custom-tools #custom-delete,#custom-tools #custom-reset{background:#273b58;color:#eaf2ff;border:1px solid #526987}
 .editor-clone{box-shadow:none!important}
+
+/* Portrait / landscape editor preview and full visibility of lower controls. */
+#custom-editor-title{top:8px;left:10px;transform:none;z-index:8}
+#custom-layout-switch{position:absolute;top:5px;right:8px;z-index:9;display:flex;gap:6px}
+#custom-layout-switch button{padding:6px 10px;min-height:30px;font-size:10px;background:#273b58;color:#eaf2ff;border:1px solid #526987}
+#custom-layout-switch button.layout-active{background:#9be34d;color:#10200c;border-color:#b8f47c}
+#custom-stage{inset:auto;top:42px;left:50%;bottom:auto;transform:translateX(-50%);height:min(calc(100dvh - 240px),177.78vw);width:min(100vw,calc((100dvh - 240px)*.5625));border:1px solid #38536e;border-radius:8px;background:#000;z-index:2}
+#custom-stage.preview-landscape{height:min(calc(100dvh - 240px),56.25vw);width:min(100vw,calc((100dvh - 240px)*1.77778))}
+#custom-stage.preview-portrait{height:min(calc(100dvh - 240px),177.78vw);width:min(100vw,calc((100dvh - 240px)*.5625))}
+#custom-tools{z-index:5;min-height:190px}
+.editor-clone{z-index:6!important}
+@media(max-height:650px){#custom-stage{top:38px;height:min(calc(100dvh - 210px),177.78vw)}#custom-stage.preview-landscape{height:min(calc(100dvh - 210px),56.25vw)}#custom-tools{min-height:170px}}
