@@ -9,31 +9,24 @@ static std::mutex dataMutex;
 static std::vector<float> players,trails,foods;
 static float camX=16800,camY=16800;
 static GLuint program=0,headTex=0,bodyTex=0;
-static GLint colorLoc=-1,viewLoc=-1,useTexLoc=-1,uvLoc=-1;
+static GLint colorLoc=-1,viewLoc=-1,useTexLoc=-1;
 static const char* vs="attribute vec2 aPos; attribute vec2 aUV; uniform vec4 uView; varying vec2 vUV; void main(){vec2 p=(aPos-uView.xy)/uView.zw;gl_Position=vec4(p.x,-p.y,0.0,1.0);vUV=aUV;}";
 static const char* fs="precision mediump float; uniform vec4 uColor; uniform sampler2D uTexture; uniform float uUseTex; varying vec2 vUV; void main(){vec4 c=uColor;if(uUseTex>0.5)c*=texture2D(uTexture,vUV);gl_FragColor=c;}";
 static GLuint compile(GLenum type,const char* src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);return s;}
-static void initGL(){if(program)return;GLuint v=compile(GL_VERTEX_SHADER,vs),f=compile(GL_FRAGMENT_SHADER,fs);program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPos");glBindAttribLocation(program,1,"aUV");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);colorLoc=glGetUniformLocation(program,"uColor");viewLoc=glGetUniformLocation(program,"uView");useTexLoc=glGetUniformLocation(program,"uUseTex");uvLoc=1;}
+static void initGL(){if(program)return;GLuint v=compile(GL_VERTEX_SHADER,vs),f=compile(GL_FRAGMENT_SHADER,fs);program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glBindAttribLocation(program,0,"aPos");glBindAttribLocation(program,1,"aUV");glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);colorLoc=glGetUniformLocation(program,"uColor");viewLoc=glGetUniformLocation(program,"uView");useTexLoc=glGetUniformLocation(program,"uUseTex");}
 static GLuint makeTexture(JNIEnv* env,jintArray pixels,jint w,jint h){
- if(!pixels||w<=0||h<=0)return 0;
- jsize n=env->GetArrayLength(pixels);if(n<w*h)return 0;
- std::vector<jint> argb((size_t)w*h);env->GetIntArrayRegion(pixels,0,w*h,argb.data());
- std::vector<unsigned char> rgba((size_t)w*h*4);
+ if(!pixels||w<=0||h<=0)return 0;jsize n=env->GetArrayLength(pixels);if(n<w*h)return 0;
+ std::vector<jint> argb((size_t)w*h);env->GetIntArrayRegion(pixels,0,w*h,argb.data());std::vector<unsigned char> rgba((size_t)w*h*4);
  for(int i=0;i<w*h;i++){jint c=argb[i];rgba[i*4]=(c>>16)&255;rgba[i*4+1]=(c>>8)&255;rgba[i*4+2]=c&255;rgba[i*4+3]=(c>>24)&255;}
- GLuint t;glGenTextures(1,&t);glBindTexture(GL_TEXTURE_2D,t);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
- glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());return t;
+ GLuint t;glGenTextures(1,&t);glBindTexture(GL_TEXTURE_2D,t);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());return t;
 }
 static void draw(const std::vector<float>& xy,GLenum mode,float r,float g,float b){
- if(xy.empty())return;glUseProgram(program);glUniform4f(colorLoc,r,g,b,1);glUniform1f(useTexLoc,0);
- glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,xy.data());glEnableVertexAttribArray(0);glDisableVertexAttribArray(1);glDrawArrays(mode,0,(GLsizei)xy.size()/2);
+ if(xy.empty())return;glUseProgram(program);glUniform4f(colorLoc,r,g,b,1);glUniform1f(useTexLoc,0);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,xy.data());glEnableVertexAttribArray(0);glDisableVertexAttribArray(1);glDrawArrays(mode,0,(GLsizei)xy.size()/2);
 }
 static void drawTextured(const std::vector<float>& xy,const std::vector<float>& uv,GLenum mode,GLuint tex,float r,float g,float b){
- if(xy.empty()||!tex)return;glUseProgram(program);glUniform4f(colorLoc,r,g,b,1);glUniform1f(useTexLoc,1);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);glUniform1i(glGetUniformLocation(program,"uTexture"),0);
- glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,xy.data());glEnableVertexAttribArray(0);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,0,uv.data());glEnableVertexAttribArray(1);glDrawArrays(mode,0,(GLsizei)xy.size()/2);glDisableVertexAttribArray(1);
+ if(xy.empty()||!tex)return;glUseProgram(program);glUniform4f(colorLoc,r,g,b,1);glUniform1f(useTexLoc,1);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);glUniform1i(glGetUniformLocation(program,"uTexture"),0);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,xy.data());glEnableVertexAttribArray(0);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,0,uv.data());glEnableVertexAttribArray(1);glDrawArrays(mode,0,(GLsizei)xy.size()/2);glDisableVertexAttribArray(1);
 }
-static std::vector<float> circle(float x,float y,float radius){std::vector<float> v;v.reserve(66);v.push_back(x);v.push_back(y);for(int i=0;i<=32;i++){float a=6.2831853f*i/32;v.push_back(x+cosf(a)*radius);v.push_back(y+sinf(a)*radius);}return v;}
+static std::vector<float> circle(float x,float y,float radius){std::vector<float> v;v.reserve(68);v.push_back(x);v.push_back(y);for(int i=0;i<=32;i++){float a=6.2831853f*i/32;v.push_back(x+cosf(a)*radius);v.push_back(y+sinf(a)*radius);}return v;}
 static std::vector<float> ribbon(const std::vector<float>& pts,int off,int count,float radius,std::vector<float>& uv){
  std::vector<float> v;if(count<2)return v;v.reserve((size_t)count*4);uv.reserve((size_t)count*4);
  for(int i=0;i<count;i++){int a=std::max(0,i-1),b=std::min(count-1,i+1);float dx=pts[(off+b)*2]-pts[(off+a)*2],dy=pts[(off+b)*2+1]-pts[(off+a)*2+1],len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}float nx=-dy/len,ny=dx/len,x=pts[(off+i)*2],y=pts[(off+i)*2+1];v.push_back(x+nx*radius);v.push_back(y+ny*radius);v.push_back(x-nx*radius);v.push_back(y-ny*radius);float u=(float)i/(count-1);uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);}
@@ -44,13 +37,22 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nat
  std::lock_guard<std::mutex> lock(dataMutex);auto cp=[&](jfloatArray a,std::vector<float>& o){jsize n=a?env->GetArrayLength(a):0;o.resize(n);if(n)env->GetFloatArrayRegion(a,0,n,o.data());};cp(p,players);cp(t,trails);cp(f,foods);camX=cx;camY=cy;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeRender(JNIEnv*,jobject,jint w,jint h){
- initGL();glViewport(0,0,w,h);glClearColor(.015f,.035f,.085f,1);glClear(GL_COLOR_BUFFER_BIT);
+ initGL();glViewport(0,0,w,h);glClearColor(.012f,.035f,.105f,1);glClear(GL_COLOR_BUFFER_BIT);
  float aspect=(float)w/std::max(1,h),hh=850,hw=hh*aspect;std::vector<float> p,t,f;{std::lock_guard<std::mutex> lock(dataMutex);p=players;t=trails;f=foods;}
  glUseProgram(program);glUniform4f(viewLoc,camX,camY,hw,hh);
- for(size_t i=0;i+5<f.size();i+=6)draw(circle(f[i],f[i+1],std::max(3.0f,f[i+2])),GL_TRIANGLE_FAN,f[i+3],f[i+4],f[i+5]);
+ // Neon arena grid and tiny stars, rendered in world space around the camera.
+ std::vector<float> grid;float left=camX-hw,right=camX+hw,top=camY-hh,bottom=camY+hh;
+ float sx=floorf(left/100.0f)*100.0f,sy=floorf(top/100.0f)*100.0f;
+ for(float x=sx;x<=right;x+=100){grid.push_back(x);grid.push_back(top);grid.push_back(x);grid.push_back(bottom);}
+ for(float y=sy;y<=bottom;y+=100){grid.push_back(left);grid.push_back(y);grid.push_back(right);grid.push_back(y);}
+ draw(grid,GL_LINES,.035f,.12f,.24f);
+ std::vector<float> stars;for(int i=0;i<55;i++){float x=camX+fmodf((float)(i*173+37),hw*1.8f)-hw*.9f;float y=camY+fmodf((float)(i*293+91),hh*1.8f)-hh*.9f;stars.push_back(x);stars.push_back(y);}
+ draw(stars,GL_POINTS,.22f,.58f,.85f);
+ // Food is drawn as glossy donut-shaped pellets rather than plain circles.
+ for(size_t i=0;i+5<f.size();i+=6){float x=f[i],y=f[i+1],r=std::max(7.0f,f[i+2]*1.6f),cr=f[i+3],cg=f[i+4],cb=f[i+5];draw(circle(x,y,r),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x-r*.12f,y-r*.18f,r*.68f),GL_TRIANGLE_FAN,std::min(1.0f,cr+.28f),std::min(1.0f,cg+.24f),std::min(1.0f,cb+.18f));draw(circle(x,y,r*.34f),GL_TRIANGLE_FAN,.025f,.065f,.15f);draw(circle(x-r*.32f,y-r*.36f,r*.13f),GL_TRIANGLE_FAN,1.0f,.88f,.63f);}
  for(size_t i=0;i+7<p.size();i+=8){float r=p[i+2],g=p[i+3],b=p[i+4],ang=p[i+5];int off=(int)p[i+6],cnt=(int)p[i+7];
-  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;auto body=ribbon(t,off,cnt,14,uv);if(bodyTex)drawTextured(body,uv,GL_TRIANGLE_STRIP,bodyTex,r,g,b);else draw(body,GL_TRIANGLE_STRIP,r,g,b);}
-  float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=21;std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
+  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;auto body=ribbon(t,off,cnt,15,uv);if(bodyTex)drawTextured(body,uv,GL_TRIANGLE_STRIP,bodyTex,r,g,b);else draw(body,GL_TRIANGLE_STRIP,r,g,b);}
+  float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=22;std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
   if(headTex)drawTextured(q,{1,0,0,0,0,1,1,1},GL_TRIANGLE_FAN,headTex,r,g,b);else draw(circle(x,y,20),GL_TRIANGLE_FAN,r,g,b);
  }
 }
