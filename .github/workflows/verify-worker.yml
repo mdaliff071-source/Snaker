@@ -64,3 +64,37 @@ jobs:
             ws.addEventListener("error", () => finish(new Error("WebSocket connection failed for client " + index)));
           });
           NODE
+
+      - name: Verify native Android client protocol
+        run: |
+          node --input-type=module <<'NODE'
+          const ws = new WebSocket("wss://snaker.mdaliff071.workers.dev/ws?name=CI-Native-Android&skin=%239be34d");
+          let playerId = null;
+          let finished = false;
+          const done = (error) => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            try { ws.close(); } catch {}
+            if (error) { console.error(error); process.exitCode = 1; }
+            else console.log("Native protocol OK: welcome, input, world, visiblePlayers and foods are compatible");
+          };
+          const timer = setTimeout(() => done(new Error("Native protocol timed out")), 20000);
+          ws.addEventListener("message", event => {
+            let msg;
+            try { msg = JSON.parse(event.data); } catch { return; }
+            if (msg.type === "welcome") {
+              playerId = msg.id;
+              ws.send(JSON.stringify({ angle: 0.45, boost: false }));
+            }
+            if (msg.type === "state" && playerId) {
+              const mine = Array.isArray(msg.visiblePlayers) && msg.visiblePlayers.some(p => p.id === playerId);
+              if (!mine || !Array.isArray(msg.foods) || !msg.world || !Array.isArray(msg.players)) {
+                done(new Error("Missing native client state fields"));
+                return;
+              }
+              done();
+            }
+          });
+          ws.addEventListener("error", () => done(new Error("Native protocol WebSocket failed")));
+          NODE
