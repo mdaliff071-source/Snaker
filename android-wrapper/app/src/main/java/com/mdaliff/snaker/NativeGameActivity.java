@@ -2,6 +2,9 @@ package com.mdaliff.snaker;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.net.Uri;
+import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.os.Handler;
 import android.graphics.*;
@@ -44,6 +47,8 @@ public class NativeGameActivity extends Activity {
     private String selectedSkin="#9be34d";
     private SharedPreferences saveData;
     private int bestScore=0;
+    private MediaPlayer gameMusic;
+    private static final int PICK_MUSIC_REQUEST=7301;
     private final String[] skins={"#9be34d","#52d9ef","#a78bfa","#ff9b4a","#ff78b7","#ffd45a"};
     private final String[] skinNames={"Lime","Cyan","Violet","Orange","Pink","Gold"};
 
@@ -76,6 +81,7 @@ public class NativeGameActivity extends Activity {
     }
     private void showMenu(){
         playing=false;online=false;boost=false;
+        stopGameMusic();
         if(socket!=null){socket.close();socket=null;}
         FrameLayout menuRoot=new FrameLayout(this);
         menuRoot.setBackgroundColor(0xff071329);
@@ -95,13 +101,51 @@ public class NativeGameActivity extends Activity {
         addGap(card,dp(10));card.addView(skinPicker,new LinearLayout.LayoutParams(-1,dp(48)));
         addGap(card,dp(16));card.addView(offline,new LinearLayout.LayoutParams(-1,dp(52)));
         addGap(card,dp(8));card.addView(onlineBtn,new LinearLayout.LayoutParams(-1,dp(52)));
-        addGap(card,dp(10));card.addView(note);addGap(card,dp(8));card.addView(status);
+        addGap(card,dp(10));card.addView(musicBtn,new LinearLayout.LayoutParams(-1,dp(46)));\n        addGap(card,dp(10));card.addView(note);addGap(card,dp(8));card.addView(status);
         FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(410)),-2,Gravity.CENTER);
         menuRoot.addView(card,cp);setContentView(menuRoot);
         offline.setOnClickListener(v->{selectedSkin=skins[Math.max(0,skinPicker.getSelectedItemPosition())];startGame(false);});
         onlineBtn.setOnClickListener(v->{selectedSkin=skins[Math.max(0,skinPicker.getSelectedItemPosition())];startGame(true);});
     }
-    private void addGap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
+
+    private void chooseGameMusic(){
+        try{
+            Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("audio/*");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(intent,PICK_MUSIC_REQUEST);
+        }catch(Exception e){Toast.makeText(this,"Music picker unavailable",Toast.LENGTH_SHORT).show();}
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_MUSIC_REQUEST&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
+            Uri uri=data.getData();
+            try{
+                getContentResolver().takePersistableUriPermission(uri,data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                saveData.edit().putString("game_music_uri",uri.toString()).apply();
+                Toast.makeText(this,"MP3 saved! Press PLAY to start music.",Toast.LENGTH_LONG).show();
+            }catch(Exception e){Toast.makeText(this,"Couldn't save music permission",Toast.LENGTH_SHORT).show();}
+        }
+    }
+    private void startGameMusic(){
+        stopGameMusic();
+        String saved=saveData.getString("game_music_uri",null);
+        if(saved==null||saved.length()==0)return;
+        try{
+            gameMusic=new MediaPlayer();
+            gameMusic.setDataSource(this,Uri.parse(saved));
+            gameMusic.setLooping(true);
+            gameMusic.setVolume(0.72f,0.72f);
+            gameMusic.setOnPreparedListener(mp->{if(playing)mp.start();});
+            gameMusic.setOnErrorListener((mp,what,extra)->{stopGameMusic();return true;});
+            gameMusic.prepareAsync();
+        }catch(Exception e){stopGameMusic();Toast.makeText(this,"Couldn't play selected music",Toast.LENGTH_SHORT).show();}
+    }
+    private void stopGameMusic(){
+        if(gameMusic!=null){try{if(gameMusic.isPlaying())gameMusic.stop();}catch(Exception ignored){}try{gameMusic.release();}catch(Exception ignored){}gameMusic=null;}
+    }
+\n    private void addGap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
 
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
@@ -125,7 +169,7 @@ public class NativeGameActivity extends Activity {
         boostButton.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){boost=true;v.setScaleX(.94f);v.setScaleY(.94f);}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){boost=false;v.setScaleX(1);v.setScaleY(1);}return true;});
         miniMap.bringToFront();miniMap.setElevation(dp(24));hud.bringToFront();status.bringToFront();back.bringToFront();boostButton.bringToFront();joy.bringToFront();
         setContentView(gameLayer);
-        if(useOnline)connect();else status.setText("OFFLINE • READY");
+        startGameMusic();\n        if(useOnline)connect();else status.setText("OFFLINE • READY");
         handler.removeCallbacks(sendLoop);handler.post(sendLoop);
     }
     private class Joystick extends View {
@@ -195,6 +239,6 @@ public class NativeGameActivity extends Activity {
         scoreView.setText("SCORE  "+localScore+"  •  BEST "+bestScore);
     }
     private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
-    @Override protected void onDestroy(){running=false;playing=false;handler.removeCallbacks(sendLoop);if(socket!=null)socket.close();super.onDestroy();}
+    @Override protected void onDestroy(){running=false;playing=false;handler.removeCallbacks(sendLoop);stopGameMusic();if(socket!=null)socket.close();super.onDestroy();}
     @Override public void onBackPressed(){if(playing)showMenu();else super.onBackPressed();}
 }
