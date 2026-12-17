@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '20'
       - name: Transpile for Android 7 WebView
-        run: npx --yes esbuild@0.25.0 public/game.js --target=chrome=51 --format=iife --outfile=public/game-legacy.js
+        run: npx --yes esbuild@0.25.0 public/game.js --target=chrome51 --format=iife --outfile=public/game-legacy.js
       - name: Commit legacy script
         run: |
           git config user.name "github-actions[bot]"
