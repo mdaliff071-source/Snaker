@@ -1,6 +1,7 @@
 package com.mdaliff.snaker;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.graphics.*;
@@ -36,6 +37,8 @@ public class NativeGameActivity extends Activity {
     private float localX=16800, localY=16800;
     private int localScore=0, localLength=90;
     private String selectedSkin="#9be34d";
+    private SharedPreferences saveData;
+    private int bestScore=0;
     private final String[] skins={"#9be34d","#52d9ef","#a78bfa","#ff9b4a","#ff78b7","#ffd45a"};
     private final String[] skinNames={"Lime","Cyan","Violet","Orange","Pink","Gold"};
 
@@ -43,6 +46,9 @@ public class NativeGameActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        saveData=getSharedPreferences("snaker_save",MODE_PRIVATE);
+        bestScore=saveData.getInt("best_score",0);
+        selectedSkin=saveData.getString("skin","#9be34d");
         getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);
         getWindow().setFlags(1024,1024);
         showMenu();
@@ -73,8 +79,8 @@ public class NativeGameActivity extends Activity {
         TextView title=text("SNAKER",34,Color.WHITE,true);title.setGravity(Gravity.CENTER);
         TextView subtitle=text("MULTIPLAYER ARENA",11,0xff77dfff,true);subtitle.setGravity(Gravity.CENTER);
         TextView tagline=text("Eat food • Grow longer • Boost fast",14,0xffc9def4,false);tagline.setGravity(Gravity.CENTER);
-        nameInput=new EditText(this);nameInput.setSingleLine(true);nameInput.setHint("Enter player name");nameInput.setTextColor(Color.WHITE);nameInput.setHintTextColor(0xff9ab2ca);nameInput.setTextSize(16);nameInput.setPadding(dp(12),0,dp(12),0);nameInput.setBackground(panel(0xff0b1c33,0xff42658a));
-        skinPicker=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,skinNames);skinPicker.setAdapter(adapter);
+        nameInput=new EditText(this);nameInput.setSingleLine(true);nameInput.setText(saveData.getString("player_name",""));nameInput.setHint("Enter player name");nameInput.setTextColor(Color.WHITE);nameInput.setHintTextColor(0xff9ab2ca);nameInput.setTextSize(16);nameInput.setPadding(dp(12),0,dp(12),0);nameInput.setBackground(panel(0xff0b1c33,0xff42658a));
+        skinPicker=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,skinNames);skinPicker.setAdapter(adapter);int savedSkin=0;for(int i=0;i<skins.length;i++)if(skins[i].equals(selectedSkin))savedSkin=i;skinPicker.setSelection(savedSkin);
         Button offline=button("PLAY OFFLINE",0xff1489bf);
         Button onlineBtn=button("PLAY ONLINE",0xff248b43);
         TextView note=text("Offline: play without internet\nOnline: join the shared Snaker server",12,0xffa9c7e5,false);note.setGravity(Gravity.CENTER);
@@ -93,6 +99,8 @@ public class NativeGameActivity extends Activity {
     private void addGap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
 
     private void startGame(boolean useOnline){
+        String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
+        saveData.edit().putString("player_name",savedName).putString("skin",selectedSkin).apply();
         online=useOnline;playing=true;localScore=0;localLength=90;angle=0;boost=false;playerId="";
         localX=16800;localY=16800;localTrail.clear();localFoods.clear();
         for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*5.5f,localY});
@@ -140,7 +148,7 @@ public class NativeGameActivity extends Activity {
             for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String oid=o.optString("id");float ox=(float)o.optDouble("x"),oy=(float)o.optDouble("y");ArrayList<float[]> trail=onlineTrails.get(oid);if(trail==null){trail=new ArrayList<>();onlineTrails.put(oid,trail);}if(trail.isEmpty()||Math.hypot(ox-trail.get(trail.size()-1)[0],oy-trail.get(trail.size()-1)[1])>2){trail.add(new float[]{ox,oy});while(trail.size()>180)trail.remove(0);}int off=t.size()/2,cnt=trail.size();for(float[] pt:trail){t.add(pt[0]);t.add(pt[1]);}
                 int rgb;try{rgb=Color.parseColor(o.optString("skin","#9be34d"));}catch(Exception ex){rgb=Color.GREEN;}
                 p.add(ox);p.add(oy);p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);p.add((float)o.optDouble("angle"));p.add((float)off);p.add((float)cnt);
-                if(oid.equals(playerId)){cx=ox;cy=oy;final int sc=o.optInt("score");runOnUiThread(()->scoreView.setText("SCORE  "+sc));}
+                if(oid.equals(playerId)){cx=ox;cy=oy;final int sc=o.optInt("score");if(sc>bestScore){bestScore=sc;saveData.edit().putInt("best_score",bestScore).apply();}runOnUiThread(()->scoreView.setText("SCORE  "+sc+"  •  BEST "+bestScore));}
             }
             if(foodsJson!=null)for(int i=0;i<foodsJson.length();i++){JSONObject o=foodsJson.optJSONObject(i);if(o==null)continue;int rgb;try{rgb=Color.parseColor(o.optString("color","#ff9b4a"));}catch(Exception ex){rgb=Color.YELLOW;}f.add((float)o.optDouble("x"));f.add((float)o.optDouble("y"));f.add((float)o.optDouble("r",9));f.add(Color.red(rgb)/255f);f.add(Color.green(rgb)/255f);f.add(Color.blue(rgb)/255f);}
             JSONObject world=root.optJSONObject("world");float ww=world==null?33600:(float)world.optDouble("w",33600),wh=world==null?33600:(float)world.optDouble("h",33600);
@@ -157,7 +165,8 @@ public class NativeGameActivity extends Activity {
         float[] players={localX,localY,Color.red(Color.parseColor(selectedSkin))/255f,Color.green(Color.parseColor(selectedSkin))/255f,Color.blue(Color.parseColor(selectedSkin))/255f,angle,0,localTrail.size()};
         ArrayList<Float> f=new ArrayList<>();for(float[] food:localFoods)for(float v:food)f.add(v);
         nativeSetWorld(players,array(tr),array(f),localX,localY,33600,33600);
-        scoreView.setText("SCORE  "+localScore);
+        if(localScore>bestScore){bestScore=localScore;saveData.edit().putInt("best_score",bestScore).apply();}
+        scoreView.setText("SCORE  "+localScore+"  •  BEST "+bestScore);
     }
     private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
     @Override protected void onDestroy(){running=false;playing=false;handler.removeCallbacks(sendLoop);if(socket!=null)socket.close();super.onDestroy();}
