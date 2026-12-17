@@ -104,3 +104,16 @@
 #custom-tools button{padding:5px;font-size:10px;min-height:28px;margin:0}
 #custom-tools button:nth-of-type(2){background:#9be34d;color:#10200c}
 #custom-tools button:nth-of-type(3){background:#2786d7;color:white}
+
+/* Editor previews clone the real gameplay controls and HUD styling. */
+.editor-clone{box-sizing:border-box;z-index:2;min-width:0;min-height:0;max-width:none;max-height:none;touch-action:none;user-select:none;cursor:move;transform-origin:center center;overflow:hidden}
+.editor-clone[data-ui="joystick"]{display:grid!important;place-items:center}
+.editor-clone[data-ui="boost"]{display:flex!important;align-items:center;justify-content:center;flex-direction:column}
+.editor-clone[data-ui="map"]{text-align:center}
+.editor-clone[data-ui="map"] canvas{max-width:100%;max-height:calc(100% - 20px)}
+.editor-clone[data-ui="board"]{overflow:hidden}
+#custom-tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+#custom-tools label{grid-column:span 1}
+#custom-tools label:nth-child(1){grid-column:span 3}
+#custom-tools label:nth-child(2),#custom-tools label:nth-child(3){grid-column:span 1}
+#custom-tools label:nth-child(4){grid-column:span 3}
