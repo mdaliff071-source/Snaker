@@ -16,7 +16,7 @@ const liveUI={score:"score-panel",timer:"multiplier-timer",board:"board",map:"mi
 function copyVisual(source,clone){
  const a=getComputedStyle(source);
  for(let i=0;i<a.length;i++){const p=a[i];clone.style.setProperty(p,a.getPropertyValue(p),a.getPropertyPriority(p))}
- clone.style.position="absolute";
+ clone.style.position="absolute";clone.style.right="auto";clone.style.bottom="auto";
  for(let i=0;i<source.children.length&&i<clone.children.length;i++)copyVisual(source.children[i],clone.children[i]);
 }
 function buildEditorItems(){
@@ -45,6 +45,7 @@ function buildEditorItems(){
  }
 }
 function applyGameUI(){
+ const hud=$("game").querySelector(".hud");if(hud){hud.style.position="static";hud.style.display="contents"}
  const map={score:$("score-panel"),timer:$("multiplier-timer"),board:$("board"),map:$("minimap-wrap"),joystick:$("joystick"),boost:$("boost"),keyboard:$("snaker-phone-key"),connection:$("connection"),back:$("back")};
  for(const [key,el] of Object.entries(map)){if(!el)continue;const v=uiConfig[key];el.hidden=v.enabled===false;if(v.enabled===false)continue;el.style.position="absolute";el.style.left=(v.x*100)+"%";el.style.top=(v.y*100)+"%";el.style.right="auto";el.style.bottom="auto";el.style.width=v.width+"px";el.style.height=v.height+"px";el.style.boxSizing="border-box";el.style.transform="translate(-50%,-50%) rotate("+v.rotation+"deg)";el.style.color=v.color;if(key==="joystick"){el.style.borderColor=v.color;el.style.background=v.color+"33";knob.style.background=v.color}else if(key==="boost"){el.style.borderColor=v.color;el.style.background="radial-gradient(circle at 35% 25%, #ffffff, "+v.color+" 60%, #102b48)"}}
 }
@@ -65,7 +66,7 @@ widthInput.addEventListener("input",()=>{uiConfig[activeEdit].width=Number(width
 heightInput.addEventListener("input",()=>{uiConfig[activeEdit].height=Number(heightInput.value);renderEditor()});
 rotationInput.addEventListener("input",()=>{uiConfig[activeEdit].rotation=Number(rotationInput.value);renderEditor()});
 colorInput.addEventListener("input",()=>{uiConfig[activeEdit].color=colorInput.value;renderEditor()});
-function moveEdit(e){const r=game.getBoundingClientRect(),v=uiConfig[dragEdit];v.x=Math.max(.01,Math.min(.99,(e.clientX-r.left)/r.width));v.y=Math.max(.01,Math.min(.99,(e.clientY-r.top)/r.height));renderEditor()}
+function moveEdit(e){const v=uiConfig[dragEdit];v.x=Math.max(.01,Math.min(.99,e.clientX/innerWidth));v.y=Math.max(.01,Math.min(.99,e.clientY/innerHeight));renderEditor()}
 applyGameUI();
 nameInput.value=localStorage.getItem("snaker-name")||"";function resize(){const d=Math.min(devicePixelRatio||1,1);canvas.width=Math.floor(innerWidth*d);canvas.height=Math.floor(innerHeight*d);ctx.setTransform(d,0,0,d,0,0)}addEventListener("resize",resize);resize();function setStatus(t){$("status").textContent=t}
 const hiddenSnakes=new Set();
