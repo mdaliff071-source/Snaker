@@ -22,3 +22,16 @@ android {
 dependencies {
     implementation 'org.java-websocket:Java-WebSocket:1.5.6'
 }
+
+// Package the existing game art and crate model inside the native APK.
+tasks.register('copySnakerNativeAssets', Copy) {
+    from("$rootDir/../public") {
+        include 'head.png'
+        include 'body.png'
+        include 'crate.obj'
+    }
+    into("$projectDir/src/main/assets")
+}
+tasks.named('preBuild').configure {
+    dependsOn 'copySnakerNativeAssets'
+}
