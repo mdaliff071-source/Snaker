@@ -94,6 +94,7 @@ public class NativeGameActivity extends Activity {
         skinPicker=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,skinNames);skinPicker.setAdapter(adapter);int savedSkin=0;for(int i=0;i<skins.length;i++)if(skins[i].equals(selectedSkin))savedSkin=i;skinPicker.setSelection(savedSkin);
         Button offline=button("PLAY OFFLINE",0xff1489bf);
         Button onlineBtn=button("PLAY ONLINE",0xff248b43);
+        Button musicBtn=button("CHOOSE YOUR MP3 MUSIC",0xff7652b8);musicBtn.setOnClickListener(v->chooseGameMusic());
         TextView note=text("Offline: play without internet\nOnline: join the shared Snaker server",12,0xffa9c7e5,false);note.setGravity(Gravity.CENTER);
         status=text("Ready",12,0xff8fe5ff,false);status.setGravity(Gravity.CENTER);
         card.addView(title);card.addView(subtitle);card.addView(tagline,new LinearLayout.LayoutParams(-1,dp(38)));
