@@ -54,7 +54,7 @@ function applyGameUI(){
 }
 function saveUI(){localStorage.setItem("snaker-full-ui",JSON.stringify(uiConfig));applyGameUI()}
 function renderEditor(){
- for(const el of editItems){const key=el.dataset.ui,v=uiConfig[key];el.style.left=(v.x*100)+"%";el.style.top=(v.y*100)+"%";el.style.width=v.width+"px";el.style.height=v.height+"px";el.style.boxSizing="border-box";el.style.transform="translate(-50%,-50%) rotate("+v.rotation+"deg)";el.style.color=v.color;if(key==="joystick"||key==="boost")el.style.borderColor=v.color}
+ for(const el of editItems){const key=el.dataset.ui,v=uiConfig[key];el.style.position="absolute";el.style.left=(v.x*100)+"%";el.style.right="auto";el.style.top=(v.y*100)+"%";el.style.bottom="auto";el.style.width=v.width+"px";el.style.height=v.height+"px";el.style.boxSizing="border-box";el.style.transform="translate(-50%,-50%) rotate("+v.rotation+"deg)";el.style.color=v.color;if(key==="joystick"||key==="boost")el.style.borderColor=v.color}
  const v=uiConfig[activeEdit];widthInput.value=v.width;heightInput.value=v.height;rotationInput.value=v.rotation;colorInput.value=v.color;
 }
 function openCustom(){menu.hidden=true;game.hidden=true;customPanel.hidden=false;setEditorLayout(editorLayout);buildEditorItems();renderEditor()}
