@@ -924,11 +924,15 @@
               ctx.lineWidth = 26 * growth;
               ctx.shadowColor = p.skin;
               ctx.shadowBlur = 7;
-              ctx.strokeStyle = tintedBody ? ctx.createPattern(tintedBody, "repeat") : p.skin;
               ctx.beginPath();
               ctx.moveTo(trail[0][0], trail[0][1]);
               for (let i = 1; i < trail.length; i++) ctx.lineTo(trail[i][0], trail[i][1]);
+              ctx.strokeStyle = p.skin;
               ctx.stroke();
+              if (tintedBody) {
+                ctx.strokeStyle = ctx.createPattern(tintedBody, "repeat");
+                ctx.stroke();
+              }
               ctx.restore();
             }
             drawBoostGas(p, performance.now());
