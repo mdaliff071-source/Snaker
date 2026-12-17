@@ -40,11 +40,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nat
 }
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeRender(JNIEnv*,jobject,jint w,jint h){
  initGL();glViewport(0,0,w,h);glClearColor(.012f,.035f,.105f,1);glClear(GL_COLOR_BUFFER_BIT);
- float aspect=(float)w/std::max(1,h),hh=850,hw=hh*aspect;std::vector<float> p,t,f;{std::lock_guard<std::mutex> lock(dataMutex);p=players;t=trails;f=foods;}
- glUseProgram(program);glUniform4f(viewLoc,camX,camY,hw,hh);
- if(bgTex){std::vector<float> bg={camX-hw,camY-hh,camX+hw,camY-hh,camX-hw,camY+hh,camX+hw,camY+hh};std::vector<float> uv={0,0,1,0,0,1,1,1};drawTextured(bg,uv,GL_TRIANGLE_STRIP,bgTex,1,1,1);}
+ float aspect=(float)w/std::max(1,h),hh=850,hw=hh*aspect,cameraX=16800,cameraY=16800;std::vector<float> p,t,f;{std::lock_guard<std::mutex> lock(dataMutex);p=players;t=trails;f=foods;cameraX=camX;cameraY=camY;}
+ glUseProgram(program);glUniform4f(viewLoc,cameraX,cameraY,hw,hh);
+ if(bgTex){std::vector<float> bg={cameraX-hw,cameraY-hh,cameraX+hw,cameraY-hh,cameraX-hw,cameraY+hh,cameraX+hw,cameraY+hh};std::vector<float> uv={0,0,1,0,0,1,1,1};drawTextured(bg,uv,GL_TRIANGLE_STRIP,bgTex,1,1,1);}
  // Neon arena grid and tiny stars, rendered in world space around the camera.
- std::vector<float> grid;float left=camX-hw,right=camX+hw,top=camY-hh,bottom=camY+hh;
+ std::vector<float> grid;float left=cameraX-hw,right=cameraX+hw,top=cameraY-hh,bottom=cameraY+hh;
  float sx=floorf(left/100.0f)*100.0f,sy=floorf(top/100.0f)*100.0f;
  for(float x=sx;x<=right;x+=100){grid.push_back(x);grid.push_back(top);grid.push_back(x);grid.push_back(bottom);}
  for(float y=sy;y<=bottom;y+=100){grid.push_back(left);grid.push_back(y);grid.push_back(right);grid.push_back(y);}
@@ -58,7 +58,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
    draw(circle(lx,ly,150.0f),GL_LINE_LOOP,.04f,.35f,.62f);
    draw(circle(lx,ly,92.0f),GL_LINE_LOOP,.025f,.18f,.34f);
  }
- std::vector<float> stars;for(int i=0;i<55;i++){float x=camX+fmodf((float)(i*173+37),hw*1.8f)-hw*.9f;float y=camY+fmodf((float)(i*293+91),hh*1.8f)-hh*.9f;stars.push_back(x);stars.push_back(y);}
+ std::vector<float> stars;for(int i=0;i<55;i++){float x=cameraX+fmodf((float)(i*173+37),hw*1.8f)-hw*.9f;float y=cameraY+fmodf((float)(i*293+91),hh*1.8f)-hh*.9f;stars.push_back(x);stars.push_back(y);}
  draw(stars,GL_POINTS,.22f,.58f,.85f);
  // Food is drawn as glossy donut-shaped pellets rather than plain circles.
  for(size_t i=0;i+5<f.size();i+=6){float x=f[i],y=f[i+1],r=std::max(7.0f,f[i+2]*1.6f),cr=f[i+3],cg=f[i+4],cb=f[i+5];draw(circle(x,y,r),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x-r*.12f,y-r*.18f,r*.68f),GL_TRIANGLE_FAN,std::min(1.0f,cr+.28f),std::min(1.0f,cg+.24f),std::min(1.0f,cb+.18f));draw(circle(x,y,r*.34f),GL_TRIANGLE_FAN,.025f,.065f,.15f);draw(circle(x-r*.32f,y-r*.36f,r*.13f),GL_TRIANGLE_FAN,1.0f,.88f,.63f);}
