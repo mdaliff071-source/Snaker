@@ -60,10 +60,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  }
  std::vector<float> stars;for(int i=0;i<55;i++){float x=cameraX+fmodf((float)(i*173+37),hw*1.8f)-hw*.9f;float y=cameraY+fmodf((float)(i*293+91),hh*1.8f)-hh*.9f;stars.push_back(x);stars.push_back(y);}
  draw(stars,GL_POINTS,.22f,.58f,.85f);
- // Food is drawn as glossy donut-shaped pellets rather than plain circles.
- for(size_t i=0;i+5<f.size();i+=6){float x=f[i],y=f[i+1],r=std::max(7.0f,f[i+2]*1.6f),cr=f[i+3],cg=f[i+4],cb=f[i+5];draw(circle(x,y,r),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x-r*.12f,y-r*.18f,r*.68f),GL_TRIANGLE_FAN,std::min(1.0f,cr+.28f),std::min(1.0f,cg+.24f),std::min(1.0f,cb+.18f));draw(circle(x,y,r*.34f),GL_TRIANGLE_FAN,.025f,.065f,.15f);draw(circle(x-r*.32f,y-r*.36f,r*.13f),GL_TRIANGLE_FAN,1.0f,.88f,.63f);}
+ // Food, unopened crates and magnets share an 8-float world-object record.
+ for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}draw(circle(x,y,r*1.35f),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x-r*.12f,y-r*.18f,r*.9f),GL_TRIANGLE_FAN,std::min(1.0f,cr+.28f),std::min(1.0f,cg+.24f),std::min(1.0f,cb+.18f));draw(circle(x,y,r*.35f),GL_TRIANGLE_FAN,.025f,.065f,.15f);draw(circle(x-r*.32f,y-r*.36f,r*.13f),GL_TRIANGLE_FAN,1.0f,.88f,.63f);}
  for(size_t i=0;i+7<p.size();i+=8){float r=p[i+2],g=p[i+3],b=p[i+4],ang=p[i+5];int off=(int)p[i+6],cnt=(int)p[i+7];
-  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;auto body=ribbon(t,off,cnt,15,uv);if(bodyTex)drawTextured(body,uv,GL_TRIANGLE_STRIP,bodyTex,r,g,b);else draw(body,GL_TRIANGLE_STRIP,r,g,b);}
+  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;auto body=ribbon(t,off,cnt,13,uv);if(bodyTex)drawTextured(body,uv,GL_TRIANGLE_STRIP,bodyTex,r,g,b);else draw(body,GL_TRIANGLE_STRIP,r,g,b);}
   float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=22;std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
   if(headTex)drawTextured(q,{1,0,0,0,0,1,1,1},GL_TRIANGLE_FAN,headTex,r,g,b);else draw(circle(x,y,20),GL_TRIANGLE_FAN,r,g,b);
  }
