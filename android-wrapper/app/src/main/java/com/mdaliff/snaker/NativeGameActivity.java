@@ -102,7 +102,8 @@ public class NativeGameActivity extends Activity {
         addGap(card,dp(10));card.addView(skinPicker,new LinearLayout.LayoutParams(-1,dp(48)));
         addGap(card,dp(16));card.addView(offline,new LinearLayout.LayoutParams(-1,dp(52)));
         addGap(card,dp(8));card.addView(onlineBtn,new LinearLayout.LayoutParams(-1,dp(52)));
-        addGap(card,dp(10));card.addView(musicBtn,new LinearLayout.LayoutParams(-1,dp(46)));\n        addGap(card,dp(10));card.addView(note);addGap(card,dp(8));card.addView(status);
+        addGap(card,dp(10));card.addView(musicBtn,new LinearLayout.LayoutParams(-1,dp(46)));
+        addGap(card,dp(10));card.addView(note);addGap(card,dp(8));card.addView(status);
         FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(410)),-2,Gravity.CENTER);
         menuRoot.addView(card,cp);setContentView(menuRoot);
         offline.setOnClickListener(v->{selectedSkin=skins[Math.max(0,skinPicker.getSelectedItemPosition())];startGame(false);});
@@ -146,7 +147,8 @@ public class NativeGameActivity extends Activity {
     private void stopGameMusic(){
         if(gameMusic!=null){try{if(gameMusic.isPlaying())gameMusic.stop();}catch(Exception ignored){}try{gameMusic.release();}catch(Exception ignored){}gameMusic=null;}
     }
-\n    private void addGap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
+
+    private void addGap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
 
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
@@ -170,7 +172,8 @@ public class NativeGameActivity extends Activity {
         boostButton.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){boost=true;v.setScaleX(.94f);v.setScaleY(.94f);}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){boost=false;v.setScaleX(1);v.setScaleY(1);}return true;});
         miniMap.bringToFront();miniMap.setElevation(dp(24));hud.bringToFront();status.bringToFront();back.bringToFront();boostButton.bringToFront();joy.bringToFront();
         setContentView(gameLayer);
-        startGameMusic();\n        if(useOnline)connect();else status.setText("OFFLINE • READY");
+        startGameMusic();
+        if(useOnline)connect();else status.setText("OFFLINE • READY");
         handler.removeCallbacks(sendLoop);handler.post(sendLoop);
     }
     private class Joystick extends View {
