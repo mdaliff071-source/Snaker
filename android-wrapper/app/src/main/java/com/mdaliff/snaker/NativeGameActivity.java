@@ -123,6 +123,7 @@ public class NativeGameActivity extends Activity {
         Joystick joy=new Joystick();FrameLayout.LayoutParams jp=new FrameLayout.LayoutParams(dp(142),dp(142),Gravity.BOTTOM|Gravity.LEFT);jp.setMargins(dp(18),0,0,dp(18));gameLayer.addView(joy,jp);
         Button boostButton=button("⚡\nBOOST",0xff087fb9);boostButton.setTextSize(14);FrameLayout.LayoutParams zp=new FrameLayout.LayoutParams(dp(88),dp(88),Gravity.BOTTOM|Gravity.RIGHT);zp.setMargins(0,0,dp(24),dp(26));gameLayer.addView(boostButton,zp);
         boostButton.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){boost=true;v.setScaleX(.94f);v.setScaleY(.94f);}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){boost=false;v.setScaleX(1);v.setScaleY(1);}return true;});
+        miniMap.bringToFront();miniMap.setElevation(dp(24));hud.bringToFront();status.bringToFront();back.bringToFront();boostButton.bringToFront();joy.bringToFront();
         setContentView(gameLayer);
         if(useOnline)connect();else status.setText("OFFLINE • READY");
         handler.removeCallbacks(sendLoop);handler.post(sendLoop);
@@ -138,13 +139,14 @@ public class NativeGameActivity extends Activity {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         MiniMap(){super(NativeGameActivity.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
         @Override protected void onDraw(Canvas c){
-            float w=getWidth(),h=getHeight();
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0xdd07182b);c.drawRoundRect(0,0,w,h,dp(12),dp(12),paint);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xff39cfff);c.drawRoundRect(dp(7),dp(7),w-dp(7),h-dp(7),dp(7),dp(7),paint);
-            float pad=dp(12),x=pad+(w-2*pad)*Math.max(0,Math.min(1,mapX/33600f)),y=pad+(h-2*pad)*Math.max(0,Math.min(1,mapY/33600f));
-            synchronized(mapObjects){for(float[] o:mapObjects){float ox=pad+(w-2*pad)*Math.max(0,Math.min(1,o[0]/33600f)),oy=pad+(h-2*pad)*Math.max(0,Math.min(1,o[1]/33600f));paint.setColor(o[2]==1?0xffffb45a:o[2]==2?0xff54e7ff:0xfff6d56a);c.drawCircle(ox,oy,o[2]==1?dp(2.5f):dp(1.7f),paint);}}
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0x8839cfff);c.drawCircle(x,y,dp(6),paint);paint.setColor(0xffffffff);c.drawCircle(x,y,dp(3),paint);
-            paint.setTextSize(dp(8));paint.setColor(0xffa9eaff);c.drawText("ARENA",dp(9),h-dp(8),paint);
+            float w=getWidth(),h=getHeight(),cx=w*.5f,cy=h*.53f,range=3000f,scale=(Math.min(w,h)*.40f)/range;
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xf20a1b30);c.drawRoundRect(0,0,w,h,dp(12),dp(12),paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xff39cfff);c.drawRoundRect(dp(2),dp(2),w-dp(2),h-dp(2),dp(10),dp(10),paint);
+            paint.setStrokeWidth(dp(1));paint.setColor(0x6659c9f2);c.drawCircle(cx,cy,Math.min(w,h)*.20f,paint);c.drawCircle(cx,cy,Math.min(w,h)*.39f,paint);
+            c.drawLine(cx,dp(13),cx,h-dp(17),paint);c.drawLine(dp(8),cy,w-dp(8),cy,paint);
+            synchronized(mapObjects){for(float[] o:mapObjects){float dx=(o[0]-mapX)*scale,dy=(o[1]-mapY)*scale;if(Math.abs(dx)>w*.44f||Math.abs(dy)>h*.40f)continue;float ox=cx+dx,oy=cy+dy;paint.setStyle(Paint.Style.FILL);paint.setColor(o[2]==1?0xffffad45:o[2]==2?0xff36efff:0xffffe16a);c.drawCircle(ox,oy,o[2]==1?dp(3):o[2]==2?dp(3.5f):dp(2.4f),paint);}}
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xff39cfff);c.drawCircle(cx,cy,dp(7),paint);paint.setColor(Color.WHITE);c.drawCircle(cx,cy,dp(3),paint);
+            paint.setTextSize(dp(8));paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setColor(0xffd7f5ff);c.drawText("RADAR  •  FOOD  BOX  MAGNET",dp(7),h-dp(6),paint);
         }
     }
     private void connect(){
