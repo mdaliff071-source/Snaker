@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.graphics.*;
 import android.view.*;
+import android.opengl.GLSurfaceView;
 import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 import org.java_websocket.client.WebSocketClient;
