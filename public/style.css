@@ -74,13 +74,8 @@
 #preview-joystick{width:76px;height:76px;border:3px solid #55cfff99;border-radius:50%;background:#55cfff33;color:#eafaff;font-size:34px}
 #preview-boost{left:78%;top:72%;width:62px;height:62px;border:3px solid #55cfff;border-radius:50%;background:#168bd7;color:#fff;font-size:28px}
 #custom-panel[hidden]{display:none!important}
-/* Keep map on the right and clear of the left joystick / keyboard. */
-#minimap-wrap{left:auto!important;right:12px!important;top:126px!important;width:88px!important;padding:4px!important}
-#minimap{width:76px!important;height:76px!important;margin:3px auto 0!important}
-@media(orientation:landscape) and (max-height:520px){
- #minimap-wrap{top:112px!important;right:10px!important;width:82px!important}
- #minimap{width:70px!important;height:70px!important}
-}
+/* UI positions and dimensions are controlled only by the Custom Game editor.
+   No fixed map/joystick/boost/score/board/menu positions here. */
 
 /* Full-screen black custom editor: game itself stays hidden while editing. */
 #custom-panel{position:fixed;inset:0;z-index:1000;background:#000!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important}
