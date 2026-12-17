@@ -46,6 +46,15 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  for(float x=sx;x<=right;x+=100){grid.push_back(x);grid.push_back(top);grid.push_back(x);grid.push_back(bottom);}
  for(float y=sy;y<=bottom;y+=100){grid.push_back(left);grid.push_back(y);grid.push_back(right);grid.push_back(y);}
  draw(grid,GL_LINES,.035f,.12f,.24f);
+ // Arena map: glowing world boundary and four landmark rings.
+ std::vector<float> border={0,0,33600,0,33600,0,33600,33600,33600,33600,0,33600,0,33600,0,0};
+ draw(border,GL_LINES,.08f,.72f,1.0f);
+ for(int k=0;k<4;k++){
+   float lx=(k==0||k==3)?4200.0f:29400.0f;
+   float ly=(k<2)?4200.0f:29400.0f;
+   draw(circle(lx,ly,150.0f),GL_LINE_LOOP,.04f,.35f,.62f);
+   draw(circle(lx,ly,92.0f),GL_LINE_LOOP,.025f,.18f,.34f);
+ }
  std::vector<float> stars;for(int i=0;i<55;i++){float x=camX+fmodf((float)(i*173+37),hw*1.8f)-hw*.9f;float y=camY+fmodf((float)(i*293+91),hh*1.8f)-hh*.9f;stars.push_back(x);stars.push_back(y);}
  draw(stars,GL_POINTS,.22f,.58f,.85f);
  // Food is drawn as glossy donut-shaped pellets rather than plain circles.
