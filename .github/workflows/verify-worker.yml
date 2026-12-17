@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - native-armv7-port
+      - native-full-game
     paths:
       - 'worker.js'
       - 'public/index.html'
