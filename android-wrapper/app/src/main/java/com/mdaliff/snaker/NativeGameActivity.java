@@ -35,6 +35,9 @@ public class NativeGameActivity extends Activity {
     private final Random random = new Random(731);
     private final ArrayList<float[]> localTrail = new ArrayList<>();
     private final ArrayList<float[]> localFoods = new ArrayList<>();
+    private final ArrayList<float[]> localCrates = new ArrayList<>();
+    private final ArrayList<float[]> localMagnets = new ArrayList<>();
+    private final ArrayList<float[]> mapObjects = new ArrayList<>();
     private final HashMap<String,ArrayList<float[]>> onlineTrails = new HashMap<>();
     private float localX=16800, localY=16800;
     private int localScore=0, localLength=90;
@@ -104,9 +107,11 @@ public class NativeGameActivity extends Activity {
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
         saveData.edit().putString("player_name",savedName).putString("skin",selectedSkin).apply();
         handler.removeCallbacks(sendLoop);online=useOnline;playing=true;onlineTrails.clear();localScore=0;localLength=90;angle=0;boost=false;playerId="";
-        localX=16800;localY=16800;mapX=localX;mapY=localY;localTrail.clear();localFoods.clear();
+        localX=16800;localY=16800;mapX=localX;mapY=localY;localTrail.clear();localFoods.clear();localCrates.clear();localMagnets.clear();synchronized(mapObjects){mapObjects.clear();}
         for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*5.5f,localY});
-        for(int i=0;i<95;i++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,10+random.nextFloat()*5,0.95f,0.48f,0.18f});
+        for(int i=0;i<95;i++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,5+random.nextFloat()*5,0.95f,0.48f,0.18f});
+        for(int i=0;i<24;i++)localCrates.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
+        for(int i=0;i<12;i++)localMagnets.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
         surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);surface.setRenderer(new SnakerRenderer(this));surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
@@ -114,6 +119,7 @@ public class NativeGameActivity extends Activity {
         status=text(useOnline?"Connecting…":"OFFLINE MODE",11,Color.WHITE,true);status.setPadding(dp(10),dp(7),dp(10),dp(7));status.setBackground(panel(0xdd102b49,0xff328bd0));
         FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);sp.topMargin=dp(12);gameLayer.addView(status,sp);
         Button back=button("MENU",0xff334f70);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(82),dp(46),Gravity.TOP|Gravity.RIGHT);bp.setMargins(0,dp(10),dp(10),0);gameLayer.addView(back,bp);back.setOnClickListener(v->showMenu());
+        miniMap=new MiniMap();FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(dp(126),dp(126),Gravity.TOP|Gravity.RIGHT);mp.setMargins(0,dp(64),dp(12),0);gameLayer.addView(miniMap,mp);
         Joystick joy=new Joystick();FrameLayout.LayoutParams jp=new FrameLayout.LayoutParams(dp(142),dp(142),Gravity.BOTTOM|Gravity.LEFT);jp.setMargins(dp(18),0,0,dp(18));gameLayer.addView(joy,jp);
         Button boostButton=button("⚡\nBOOST",0xff087fb9);boostButton.setTextSize(14);FrameLayout.LayoutParams zp=new FrameLayout.LayoutParams(dp(88),dp(88),Gravity.BOTTOM|Gravity.RIGHT);zp.setMargins(0,0,dp(24),dp(26));gameLayer.addView(boostButton,zp);
         boostButton.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){boost=true;v.setScaleX(.94f);v.setScaleY(.94f);}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){boost=false;v.setScaleX(1);v.setScaleY(1);}return true;});
@@ -136,6 +142,7 @@ public class NativeGameActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);paint.setColor(0xdd07182b);c.drawRoundRect(0,0,w,h,dp(12),dp(12),paint);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xff39cfff);c.drawRoundRect(dp(7),dp(7),w-dp(7),h-dp(7),dp(7),dp(7),paint);
             float pad=dp(12),x=pad+(w-2*pad)*Math.max(0,Math.min(1,mapX/33600f)),y=pad+(h-2*pad)*Math.max(0,Math.min(1,mapY/33600f));
+            synchronized(mapObjects){for(float[] o:mapObjects){float ox=pad+(w-2*pad)*Math.max(0,Math.min(1,o[0]/33600f)),oy=pad+(h-2*pad)*Math.max(0,Math.min(1,o[1]/33600f));paint.setColor(o[2]==1?0xffffb45a:o[2]==2?0xff54e7ff:0xfff6d56a);c.drawCircle(ox,oy,o[2]==1?dp(2.5f):dp(1.7f),paint);}}
             paint.setStyle(Paint.Style.FILL);paint.setColor(0x8839cfff);c.drawCircle(x,y,dp(6),paint);paint.setColor(0xffffffff);c.drawCircle(x,y,dp(3),paint);
             paint.setTextSize(dp(8));paint.setColor(0xffa9eaff);c.drawText("ARENA",dp(9),h-dp(8),paint);
         }
@@ -159,13 +166,16 @@ public class NativeGameActivity extends Activity {
             if("gameover".equals(type)){runOnUiThread(()->status.setText("GAME OVER • MENU"));return;}
             if(!"state".equals(type))return;
             JSONArray all=root.optJSONArray("visiblePlayers");if(all==null)all=root.optJSONArray("players");if(all==null)return;
-            JSONArray foodsJson=root.optJSONArray("foods");ArrayList<Float> p=new ArrayList<>(),t=new ArrayList<>(),f=new ArrayList<>();float cx=16800,cy=16800;
+            JSONArray foodsJson=root.optJSONArray("foods"),magnetsJson=root.optJSONArray("magnetDrops"),cratesJson=root.optJSONArray("crates");ArrayList<Float> p=new ArrayList<>(),t=new ArrayList<>(),f=new ArrayList<>();ArrayList<float[]> mini=new ArrayList<>();float cx=16800,cy=16800;
             for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String oid=o.optString("id");float ox=(float)o.optDouble("x"),oy=(float)o.optDouble("y");ArrayList<float[]> trail=onlineTrails.get(oid);if(trail==null){trail=new ArrayList<>();onlineTrails.put(oid,trail);}if(trail.isEmpty()||Math.hypot(ox-trail.get(trail.size()-1)[0],oy-trail.get(trail.size()-1)[1])>2){trail.add(new float[]{ox,oy});while(trail.size()>180)trail.remove(0);}int off=t.size()/2,cnt=trail.size();for(float[] pt:trail){t.add(pt[0]);t.add(pt[1]);}
                 int rgb;try{rgb=Color.parseColor(o.optString("skin","#9be34d"));}catch(Exception ex){rgb=Color.GREEN;}
                 p.add(ox);p.add(oy);p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);p.add((float)o.optDouble("angle"));p.add((float)off);p.add((float)cnt);
-                if(oid.equals(playerId)){cx=ox;cy=oy;mapX=ox;mapY=oy;runOnUiThread(()->{if(miniMap!=null)miniMap.invalidate();});final int sc=o.optInt("score");if(sc>bestScore){bestScore=sc;saveData.edit().putInt("best_score",bestScore).apply();}runOnUiThread(()->scoreView.setText("SCORE  "+sc+"  •  BEST "+bestScore));}
+                if(oid.equals(playerId)){cx=ox;cy=oy;mapX=ox;mapY=oy;runOnUiThread(()->{if(miniMap!=null)miniMap.invalidate();});final int sc=o.optInt("score");int wanted=Math.min(180,12+sc/2);while(trail.size()>wanted)trail.remove(0);if(sc>bestScore){bestScore=sc;saveData.edit().putInt("best_score",bestScore).apply();}runOnUiThread(()->scoreView.setText("SCORE  "+sc+"  •  BEST "+bestScore));}
             }
-            if(foodsJson!=null)for(int i=0;i<foodsJson.length();i++){JSONObject o=foodsJson.optJSONObject(i);if(o==null)continue;int rgb;try{rgb=Color.parseColor(o.optString("color","#ff9b4a"));}catch(Exception ex){rgb=Color.YELLOW;}f.add((float)o.optDouble("x"));f.add((float)o.optDouble("y"));f.add((float)o.optDouble("r",9));f.add(Color.red(rgb)/255f);f.add(Color.green(rgb)/255f);f.add(Color.blue(rgb)/255f);}
+            if(foodsJson!=null)for(int i=0;i<foodsJson.length();i++){JSONObject o=foodsJson.optJSONObject(i);if(o==null)continue;float fx=(float)o.optDouble("x"),fy=(float)o.optDouble("y"),fr=(float)o.optDouble("r",9);int rgb;try{rgb=Color.parseColor(o.optString("color","#ff9b4a"));}catch(Exception ex){rgb=Color.YELLOW;}f.add(fx);f.add(fy);f.add(fr);f.add(Color.red(rgb)/255f);f.add(Color.green(rgb)/255f);f.add(Color.blue(rgb)/255f);f.add(0f);f.add((float)o.optInt("multiplier",1));mini.add(new float[]{fx,fy,0});}
+            if(cratesJson!=null)for(int i=0;i<cratesJson.length();i++){JSONObject o=cratesJson.optJSONObject(i);if(o==null)continue;float x=(float)o.optDouble("x"),y=(float)o.optDouble("y");f.add(x);f.add(y);f.add(22f);f.add(.72f);f.add(.43f);f.add(.19f);f.add(1f);f.add(0f);mini.add(new float[]{x,y,1});}
+            if(magnetsJson!=null)for(int i=0;i<magnetsJson.length();i++){JSONObject o=magnetsJson.optJSONObject(i);if(o==null)continue;float x=(float)o.optDouble("x"),y=(float)o.optDouble("y");f.add(x);f.add(y);f.add(18f);f.add(.22f);f.add(.82f);f.add(1f);f.add(2f);f.add(0f);mini.add(new float[]{x,y,2});}
+            synchronized(mapObjects){mapObjects.clear();mapObjects.addAll(mini);}runOnUiThread(()->{if(miniMap!=null)miniMap.invalidate();});
             JSONObject world=root.optJSONObject("world");float ww=world==null?33600:(float)world.optDouble("w",33600),wh=world==null?33600:(float)world.optDouble("h",33600);
             nativeSetWorld(array(p),array(t),array(f),cx,cy,ww,wh);
         }catch(Exception ignored){}
@@ -174,12 +184,11 @@ public class NativeGameActivity extends Activity {
     private void offlineTick(){
         float speed=boost?8.5f:4.4f;localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
         localX=Math.max(80,Math.min(33520,localX));localY=Math.max(80,Math.min(33520,localY));mapX=localX;mapY=localY;if(miniMap!=null)miniMap.invalidate();
-        localTrail.add(0,new float[]{localX,localY});while(localTrail.size()>localLength)localTrail.remove(localTrail.size()-1);
-        for(int i=localFoods.size()-1;i>=0;i--){float[] f=localFoods.get(i);if(Math.hypot(localX-f[0],localY-f[1])<24){localFoods.remove(i);localScore+=10;localLength+=3;localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,11,0.95f,0.48f,0.18f});}}
+        localTrail.add(0,new float[]{localX,localY});localLength=Math.min(180,12+localScore/2);while(localTrail.size()>localLength)localTrail.remove(localTrail.size()-1);
+        for(int i=localFoods.size()-1;i>=0;i--){float[] f=localFoods.get(i);if(Math.hypot(localX-f[0],localY-f[1])<24){localFoods.remove(i);localScore+=10;localLength+=3;localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,7,0.95f,0.48f,0.18f});}}
         ArrayList<Float> tr=new ArrayList<>();for(float[] pt:localTrail){tr.add(pt[0]);tr.add(pt[1]);}
         float[] players={localX,localY,Color.red(Color.parseColor(selectedSkin))/255f,Color.green(Color.parseColor(selectedSkin))/255f,Color.blue(Color.parseColor(selectedSkin))/255f,angle,0,localTrail.size()};
-        ArrayList<Float> f=new ArrayList<>();for(float[] food:localFoods)for(float v:food)f.add(v);
-        nativeSetWorld(players,array(tr),array(f),localX,localY,33600,33600);
+        ArrayList<Float> f=new ArrayList<>();ArrayList<float[]> mini=new ArrayList<>();for(float[] food:localFoods){f.add(food[0]);f.add(food[1]);f.add(food[2]);f.add(food[3]);f.add(food[4]);f.add(food[5]);f.add(0f);f.add(1f);mini.add(new float[]{food[0],food[1],0});}for(float[] box:localCrates){f.add(box[0]);f.add(box[1]);f.add(22f);f.add(.72f);f.add(.43f);f.add(.19f);f.add(1f);f.add(0f);mini.add(new float[]{box[0],box[1],1});}for(float[] magnet:localMagnets){f.add(magnet[0]);f.add(magnet[1]);f.add(18f);f.add(.22f);f.add(.82f);f.add(1f);f.add(2f);f.add(0f);mini.add(new float[]{magnet[0],magnet[1],2});}synchronized(mapObjects){mapObjects.clear();mapObjects.addAll(mini);}nativeSetWorld(players,array(tr),array(f),localX,localY,33600,33600);
         if(localScore>bestScore){bestScore=localScore;saveData.edit().putInt("best_score",bestScore).apply();}
         scoreView.setText("SCORE  "+localScore+"  •  BEST "+bestScore);
     }
