@@ -32,6 +32,7 @@ public class NativeGameActivity extends Activity {
     private final Random random = new Random(731);
     private final ArrayList<float[]> localTrail = new ArrayList<>();
     private final ArrayList<float[]> localFoods = new ArrayList<>();
+    private final HashMap<String,ArrayList<float[]>> onlineTrails = new HashMap<>();
     private float localX=16800, localY=16800;
     private int localScore=0, localLength=90;
     private String selectedSkin="#9be34d";
@@ -136,10 +137,10 @@ public class NativeGameActivity extends Activity {
             if(!"state".equals(type))return;
             JSONArray all=root.optJSONArray("visiblePlayers");if(all==null)all=root.optJSONArray("players");if(all==null)return;
             JSONArray foodsJson=root.optJSONArray("foods");ArrayList<Float> p=new ArrayList<>(),t=new ArrayList<>(),f=new ArrayList<>();float cx=16800,cy=16800;
-            for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;JSONArray tr=o.optJSONArray("trail");int off=t.size()/2,cnt=tr==null?0:tr.length();if(tr!=null)for(int j=0;j<cnt;j++){JSONArray pt=tr.optJSONArray(j);if(pt!=null&&pt.length()>=2){t.add((float)pt.optDouble(0));t.add((float)pt.optDouble(1));}}
+            for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String oid=o.optString("id");float ox=(float)o.optDouble("x"),oy=(float)o.optDouble("y");ArrayList<float[]> trail=onlineTrails.get(oid);if(trail==null){trail=new ArrayList<>();onlineTrails.put(oid,trail);}if(trail.isEmpty()||Math.hypot(ox-trail.get(trail.size()-1)[0],oy-trail.get(trail.size()-1)[1])>2){trail.add(new float[]{ox,oy});while(trail.size()>180)trail.remove(0);}int off=t.size()/2,cnt=trail.size();for(float[] pt:trail){t.add(pt[0]);t.add(pt[1]);}
                 int rgb;try{rgb=Color.parseColor(o.optString("skin","#9be34d"));}catch(Exception ex){rgb=Color.GREEN;}
-                p.add((float)o.optDouble("x"));p.add((float)o.optDouble("y"));p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);p.add((float)o.optDouble("angle"));p.add((float)off);p.add((float)cnt);
-                if(o.optString("id").equals(playerId)){cx=(float)o.optDouble("x");cy=(float)o.optDouble("y");final int sc=o.optInt("score");runOnUiThread(()->scoreView.setText("SCORE  "+sc));}
+                p.add(ox);p.add(oy);p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);p.add((float)o.optDouble("angle"));p.add((float)off);p.add((float)cnt);
+                if(oid.equals(playerId)){cx=ox;cy=oy;final int sc=o.optInt("score");runOnUiThread(()->scoreView.setText("SCORE  "+sc));}
             }
             if(foodsJson!=null)for(int i=0;i<foodsJson.length();i++){JSONObject o=foodsJson.optJSONObject(i);if(o==null)continue;int rgb;try{rgb=Color.parseColor(o.optString("color","#ff9b4a"));}catch(Exception ex){rgb=Color.YELLOW;}f.add((float)o.optDouble("x"));f.add((float)o.optDouble("y"));f.add((float)o.optDouble("r",9));f.add(Color.red(rgb)/255f);f.add(Color.green(rgb)/255f);f.add(Color.blue(rgb)/255f);}
             JSONObject world=root.optJSONObject("world");float ww=world==null?33600:(float)world.optDouble("w",33600),wh=world==null?33600:(float)world.optDouble("h",33600);
