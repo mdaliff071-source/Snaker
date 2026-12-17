@@ -13,6 +13,7 @@ public class SnakerRenderer implements GLSurfaceView.Renderer {
     private final Context context;
     private int width=1,height=1;
     private static native void nativeSetTextures(int[] head,int hw,int hh,int[] body,int bw,int bh);
+    private static native void nativeOnContextCreated();
     private static native void nativeSetBackground(int[] pixels,int width,int height);
     private native void nativeRender(int width,int height);
     public SnakerRenderer(Context c) { context=c.getApplicationContext(); }
@@ -36,6 +37,7 @@ public class SnakerRenderer implements GLSurfaceView.Renderer {
         } catch(Exception ignored) {}
     }
     public void onSurfaceCreated(GL10 gl,EGLConfig config) {
+        nativeOnContextCreated();
         int[] h=pixels("head.png"), b=pixels("body.png");
         if(h!=null && b!=null) nativeSetTextures(h,32,32,b,256,48);
         loadBackground();
