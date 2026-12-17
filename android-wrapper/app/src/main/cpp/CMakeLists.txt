@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(snaker_native)
+add_library(snaker_native SHARED snaker_native.cpp)
+find_library(log-lib log)
+find_library(gles-lib GLESv2)
+target_link_libraries(snaker_native ${gles-lib} ${log-lib})
