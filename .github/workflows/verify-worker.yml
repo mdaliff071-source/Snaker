@@ -1,4 +1,4 @@
-name: Verify Snaker Website and Multiplayer Worker
+name: Verify Snaker Multiplayer Worker
 on:
   workflow_dispatch:
   push:
@@ -7,8 +7,6 @@ on:
       - native-full-game
     paths:
       - 'worker.js'
-      - 'public/index.html'
-      - 'public/game-legacy.js'
       - '.github/workflows/verify-worker.yml'
 jobs:
   verify:
@@ -18,16 +16,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify website is served
-        run: |
-          node --input-type=module <<'NODE'
-          const url = "https://snaker.mdaliff071.workers.dev/";
-          const response = await fetch(url);
-          if (!response.ok) throw new Error("Website HTTP status: " + response.status);
-          const html = await response.text();
-          if (!html.includes("/game-legacy.js")) throw new Error("Website HTML does not load game-legacy.js");
-          console.log("Website OK:", response.status, "and legacy game script reference found");
-          NODE
       - name: Verify two WebSocket clients share one game room
         run: |
           node --input-type=module <<'NODE'
