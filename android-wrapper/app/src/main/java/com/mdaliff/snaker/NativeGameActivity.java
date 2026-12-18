@@ -53,6 +53,7 @@ public class NativeGameActivity extends Activity {
     private final String[] skinNames={"Lime","Cyan","Violet","Orange","Pink","Gold"};
 
     private native void nativeSetWorld(float[] players,float[] trails,float[] foods,float cameraX,float cameraY,float worldWidth,float worldHeight);
+    private native void nativeSetBoost(boolean active);
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -80,7 +81,7 @@ public class NativeGameActivity extends Activity {
         bg.setCornerRadius(dp(14));b.setBackground(bg);return b;
     }
     private void showMenu(){
-        playing=false;online=false;boost=false;
+        playing=false;online=false;boost=false;nativeSetBoost(false);
         stopGameMusic();
         if(socket!=null){socket.close();socket=null;}
         FrameLayout menuRoot=new FrameLayout(this);
@@ -153,7 +154,7 @@ public class NativeGameActivity extends Activity {
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
         saveData.edit().putString("player_name",savedName).putString("skin",selectedSkin).apply();
-        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;onlineTrails.clear();localScore=0;localLength=12;angle=0;boost=false;playerId="";
+        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=12;angle=0;boost=false;playerId="";
         localX=16800;localY=16800;mapX=localX;mapY=localY;localTrail.clear();localFoods.clear();localCrates.clear();localMagnets.clear();synchronized(mapObjects){mapObjects.clear();}
         for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*5.5f,localY});
         for(int i=0;i<95;i++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,5+random.nextFloat()*5,0.95f,0.48f,0.18f});
@@ -169,7 +170,7 @@ public class NativeGameActivity extends Activity {
         miniMap=new MiniMap();FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(dp(126),dp(126),Gravity.TOP|Gravity.RIGHT);mp.setMargins(0,dp(64),dp(12),0);gameLayer.addView(miniMap,mp);
         Joystick joy=new Joystick();FrameLayout.LayoutParams jp=new FrameLayout.LayoutParams(dp(142),dp(142),Gravity.BOTTOM|Gravity.LEFT);jp.setMargins(dp(18),0,0,dp(18));gameLayer.addView(joy,jp);
         Button boostButton=button("⚡\nBOOST",0xff087fb9);boostButton.setTextSize(14);FrameLayout.LayoutParams zp=new FrameLayout.LayoutParams(dp(88),dp(88),Gravity.BOTTOM|Gravity.RIGHT);zp.setMargins(0,0,dp(24),dp(26));gameLayer.addView(boostButton,zp);
-        boostButton.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){boost=true;v.setScaleX(.94f);v.setScaleY(.94f);}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){boost=false;v.setScaleX(1);v.setScaleY(1);}return true;});
+        boostButton.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN){boost=true;nativeSetBoost(true);v.setScaleX(.94f);v.setScaleY(.94f);}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){boost=false;nativeSetBoost(false);v.setScaleX(1);v.setScaleY(1);}return true;});
         miniMap.bringToFront();miniMap.setElevation(dp(24));hud.bringToFront();status.bringToFront();back.bringToFront();boostButton.bringToFront();joy.bringToFront();
         setContentView(gameLayer);
         startGameMusic();
