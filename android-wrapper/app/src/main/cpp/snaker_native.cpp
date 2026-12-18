@@ -4,12 +4,19 @@
 #include <mutex>
 #include <cmath>
 #include <algorithm>
+#include <atomic>
+#include <cstdlib>
 
 static std::mutex dataMutex;
 static std::vector<float> players,trails,foods;
 static float camX=16800,camY=16800;
 static GLuint program=0,headTex=0,bodyTex=0,bgTex=0;
 static GLint colorLoc=-1,viewLoc=-1,useTexLoc=-1;
+static std::atomic<bool> boostActive(false);
+struct BoostParticle { float x,y,vx,vy,life,maxLife,size; };
+static std::vector<BoostParticle> boostParticles;
+static unsigned int particleSeed=0x51A7u;
+static float particleRand(){particleSeed^=particleSeed<<13;particleSeed^=particleSeed>>17;particleSeed^=particleSeed<<5;return (particleSeed&0x00ffffffu)/16777215.0f;}
 static const char* vs="attribute vec2 aPos; attribute vec2 aUV; uniform vec4 uView; varying vec2 vUV; void main(){vec2 p=(aPos-uView.xy)/uView.zw;gl_Position=vec4(p.x,-p.y,0.0,1.0);vUV=aUV;}";
 static const char* fs="precision mediump float; uniform vec4 uColor; uniform sampler2D uTexture; uniform float uUseTex; varying vec2 vUV; void main(){vec4 c=uColor;if(uUseTex>0.5)c*=texture2D(uTexture,vUV);gl_FragColor=c;}";
 static GLuint compile(GLenum type,const char* src){GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);return s;}
@@ -32,7 +39,8 @@ static std::vector<float> ribbon(const std::vector<float>& pts,int off,int count
  for(int i=0;i<count;i++){int a=std::max(0,i-1),b=std::min(count-1,i+1);float dx=pts[(off+b)*2]-pts[(off+a)*2],dy=pts[(off+b)*2+1]-pts[(off+a)*2+1],len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}float nx=-dy/len,ny=dx/len,x=pts[(off+i)*2],y=pts[(off+i)*2+1];v.push_back(x+nx*radius);v.push_back(y+ny*radius);v.push_back(x-nx*radius);v.push_back(y-ny*radius);float u=(float)i/(count-1);uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);}
  return v;
 }
-extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeOnContextCreated(JNIEnv*,jclass){program=0;headTex=0;bodyTex=0;bgTex=0;colorLoc=-1;viewLoc=-1;useTexLoc=-1;initGL();}
+extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeOnContextCreated(JNIEnv*,jclass){program=0;headTex=0;bodyTex=0;bgTex=0;colorLoc=-1;viewLoc=-1;useTexLoc=-1;boostParticles.clear();initGL();}
+extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetBoost(JNIEnv*,jobject,jboolean active){boostActive.store(active==JNI_TRUE);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetBackground(JNIEnv* env,jclass,jintArray px,jint w,jint h){if(bgTex)glDeleteTextures(1,&bgTex);bgTex=makeTexture(env,px,w,h);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetTextures(JNIEnv* env,jclass,jintArray h,jint hw,jint hh,jintArray b,jint bw,jint bh){initGL();if(headTex)glDeleteTextures(1,&headTex);if(bodyTex)glDeleteTextures(1,&bodyTex);headTex=makeTexture(env,h,hw,hh);bodyTex=makeTexture(env,b,bw,bh);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetWorld(JNIEnv* env,jobject,jfloatArray p,jfloatArray t,jfloatArray f,jfloat cx,jfloat cy,jfloat,jfloat){
@@ -60,6 +68,22 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  }
  std::vector<float> stars;for(int i=0;i<55;i++){float x=cameraX+fmodf((float)(i*173+37),hw*1.8f)-hw*.9f;float y=cameraY+fmodf((float)(i*293+91),hh*1.8f)-hh*.9f;stars.push_back(x);stars.push_back(y);}
  draw(stars,GL_POINTS,.22f,.58f,.85f);
+ // Smooth boost particles are emitted behind the local player and fade naturally.
+ float localAngle=0.0f,bestDist=1.0e30f;
+ for(size_t i=0;i+7<p.size();i+=8){float dx=p[i]-cameraX,dy=p[i+1]-cameraY,d=dx*dx+dy*dy;if(d<bestDist){bestDist=d;localAngle=p[i+5];}}
+ const bool boosting=boostActive.load();
+ for(auto it=boostParticles.begin();it!=boostParticles.end();){it->life-=1.0f/60.0f;if(it->life<=0){it=boostParticles.erase(it);continue;}it->x+=it->vx;it->y+=it->vy;it->vx*=0.985f;it->vy*=0.985f;++it;}
+ if(boosting&&!p.empty()){
+   float backX=cameraX-cosf(localAngle)*27.0f,backY=cameraY-sinf(localAngle)*27.0f;
+   for(int n=0;n<2&&boostParticles.size()<48;n++){
+     float side=(particleRand()-.5f)*18.0f,spread=(particleRand()-.5f)*1.8f;
+     BoostParticle q;q.x=backX-sinf(localAngle)*side;q.y=backY+cosf(localAngle)*side;
+     q.vx=-cosf(localAngle)*(2.0f+particleRand()*2.2f)-sinf(localAngle)*spread;
+     q.vy=-sinf(localAngle)*(2.0f+particleRand()*2.2f)+cosf(localAngle)*spread;
+     q.maxLife=q.life=.28f+particleRand()*.34f;q.size=4.0f+particleRand()*5.0f;boostParticles.push_back(q);
+   }
+ }
+ for(const auto& q:boostParticles){float k=std::max(0.0f,q.life/q.maxLife),r=q.size*(.45f+.55f*k);draw(circle(q.x,q.y,r*1.8f),GL_TRIANGLE_FAN,.03f,.34f+.25f*k, .95f);draw(circle(q.x,q.y,r*.62f),GL_TRIANGLE_FAN,.38f,.88f,1.0f);}
  // Food, unopened crates and magnets share an 8-float world-object record.
  for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}draw(circle(x,y,r*1.35f),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x-r*.12f,y-r*.18f,r*.9f),GL_TRIANGLE_FAN,std::min(1.0f,cr+.28f),std::min(1.0f,cg+.24f),std::min(1.0f,cb+.18f));draw(circle(x,y,r*.35f),GL_TRIANGLE_FAN,.025f,.065f,.15f);draw(circle(x-r*.32f,y-r*.36f,r*.13f),GL_TRIANGLE_FAN,1.0f,.88f,.63f);}
  for(size_t i=0;i+7<p.size();i+=8){float r=p[i+2],g=p[i+3],b=p[i+4],ang=p[i+5];int off=(int)p[i+6],cnt=(int)p[i+7];
