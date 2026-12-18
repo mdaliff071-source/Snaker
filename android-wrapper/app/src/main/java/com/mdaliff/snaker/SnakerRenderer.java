@@ -22,6 +22,13 @@ public class SnakerRenderer implements GLSurfaceView.Renderer {
         try (InputStream in=context.getAssets().open(name)) { return BitmapFactory.decodeStream(in); }
         catch(Exception e) { return null; }
     }
+    private Bitmap bitmapBase64(String name) {
+        try (InputStream in=context.getAssets().open(name); java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()) {
+            byte[] buf=new byte[4096]; int n; while((n=in.read(buf))>0) out.write(buf,0,n);
+            byte[] png=Base64.decode(out.toByteArray(),Base64.DEFAULT);
+            return BitmapFactory.decodeByteArray(png,0,png.length);
+        } catch(Exception e) { return null; }
+    }
     private void loadBackground() {
         try (InputStream in=context.getAssets().open("arena_bg.png.b64")) {
             java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
@@ -34,7 +41,7 @@ public class SnakerRenderer implements GLSurfaceView.Renderer {
     }
     public void onSurfaceCreated(GL10 gl,EGLConfig config) {
         nativeOnContextCreated();
-        Bitmap h=bitmap("head.png"), b=bitmap("body.png");
+        Bitmap h=bitmapBase64("head.png.b64"), b=bitmapBase64("body.png.b64");
         if(h!=null && b!=null){int hw=h.getWidth(),hh=h.getHeight(),bw=b.getWidth(),bh=b.getHeight();int[] hp=new int[hw*hh],bp=new int[bw*bh];h.getPixels(hp,0,hw,0,0,hw,hh);b.getPixels(bp,0,bw,0,0,bw,bh);nativeSetTextures(hp,hw,hh,bp,bw,bh);}
         if(h!=null)h.recycle();if(b!=null)b.recycle();
         loadBackground();
