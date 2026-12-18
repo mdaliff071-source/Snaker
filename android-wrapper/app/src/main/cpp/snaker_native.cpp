@@ -39,6 +39,22 @@ static void drawTextured(const std::vector<float>& xy,const std::vector<float>& 
  if(xy.empty()||!tex)return;glUseProgram(program);glUniform4f(colorLoc,r,g,b,1);glUniform1f(useTexLoc,1);glUniform1f(timeLoc,animationTime);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);glUniform1i(glGetUniformLocation(program,"uTexture"),0);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,xy.data());glEnableVertexAttribArray(0);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,0,uv.data());glEnableVertexAttribArray(1);glDrawArrays(mode,0,(GLsizei)xy.size()/2);glDisableVertexAttribArray(1);
 }
 static std::vector<float> circle(float x,float y,float radius){std::vector<float> v;v.reserve(68);v.push_back(x);v.push_back(y);for(int i=0;i<=32;i++){float a=6.2831853f*i/32;v.push_back(x+cosf(a)*radius);v.push_back(y+sinf(a)*radius);}return v;}
+static void drawStrawberry(float x,float y,float r,float cr,float cg,float cb,float pulse){
+ std::vector<float> berry={x,y,
+ x-r*.72f,y-r*.22f,x-r*.62f,y-r*.62f,x-r*.28f,y-r*.78f,
+ x,y-r*.62f,x+r*.28f,y-r*.78f,x+r*.62f,y-r*.62f,
+ x+r*.72f,y-r*.22f,x+r*.55f,y+r*.36f,x,y+r*.96f,
+ x-r*.55f,y+r*.36f,x-r*.72f,y-r*.22f};
+ for(size_t i=2;i+1<berry.size();i+=2){berry[i]=x+(berry[i]-x)*pulse;berry[i+1]=y+(berry[i+1]-y)*pulse;}
+ draw(berry,GL_TRIANGLE_FAN,cr,cg,cb);
+ std::vector<float> leaves={x,y-r*.55f,x-r*.18f,y-r*.92f,x-r*.48f,y-r*.80f,
+ x,y-r*.55f,x-r*.05f,y-r*1.02f,x+r*.08f,y-r*.78f,
+ x,y-r*.55f,x+r*.22f,y-r*.94f,x+r*.50f,y-r*.76f};
+ draw(leaves,GL_TRIANGLES,.20f,.82f,.30f);
+ const float seeds[7][2]={{-.36f,-.30f},{0,-.35f},{.36f,-.30f},{-.24f,.08f},{.24f,.08f},{-.12f,.48f},{.12f,.48f}};
+ for(const auto &s:seeds)draw(circle(x+s[0]*r,y+s[1]*r,r*.055f),GL_TRIANGLE_FAN,1.0f,.88f,.48f);
+ draw(circle(x-r*.27f,y-r*.36f,r*.10f),GL_TRIANGLE_FAN,1.0f,.72f,.66f);
+}
 static std::vector<float> ribbon(const std::vector<float>& pts,int off,int count,float radius,std::vector<float>& uv){
  std::vector<float> v;if(count<2)return v;v.reserve((size_t)count*4);uv.reserve((size_t)count*4);
  for(int i=0;i<count;i++){int a=std::max(0,i-1),b=std::min(count-1,i+1);float dx=pts[(off+b)*2]-pts[(off+a)*2],dy=pts[(off+b)*2+1]-pts[(off+a)*2+1],len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}float nx=-dy/len,ny=dx/len,x=pts[(off+i)*2],y=pts[(off+i)*2+1];v.push_back(x+nx*radius);v.push_back(y+ny*radius);v.push_back(x-nx*radius);v.push_back(y-ny*radius);float u=(float)i/(count-1);uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);}
@@ -98,11 +114,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  for(const auto& q:boostParticles){float k=std::max(0.0f,q.life/q.maxLife),r=q.size*(.45f+.55f*k);draw(circle(q.x,q.y,r*1.8f),GL_TRIANGLE_FAN,.03f,.34f+.25f*k, .95f);draw(circle(q.x,q.y,r*.62f),GL_TRIANGLE_FAN,.38f,.88f,1.0f);}
  for(auto it=eatParticles.begin();it!=eatParticles.end();){it->life-=1.0f/60.0f;if(it->life<=0){it=eatParticles.erase(it);continue;}it->x+=it->vx;it->y+=it->vy;it->vx*=.94f;it->vy*=.94f;float k=it->life/it->maxLife;draw(circle(it->x,it->y,it->size*k),GL_TRIANGLE_FAN,1.0f,.65f+.25f*k,.12f);++it;}
  // Food, unopened crates and magnets share an 8-float world-object record.
- for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}float pulse=1.0f+0.13f*sinf(animationTime*5.2f+x*.013f+y*.009f);draw(circle(x,y,r*1.65f*pulse),GL_TRIANGLE_FAN,cr*.42f,cg*.42f,cb*.42f);draw(circle(x,y,r*1.35f*pulse),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x-r*.12f,y-r*.18f,r*.9f*pulse),GL_TRIANGLE_FAN,std::min(1.0f,cr+.28f),std::min(1.0f,cg+.24f),std::min(1.0f,cb+.18f));draw(circle(x,y,r*.35f),GL_TRIANGLE_FAN,.025f,.065f,.15f);draw(circle(x-r*.32f,y-r*.36f,r*.13f),GL_TRIANGLE_FAN,1.0f,.88f,.63f);draw(circle(x,y,r*1.85f*pulse),GL_LINE_LOOP,1.0f,.86f,.48f);int mult=std::max(1,std::min(9,(int)f[i+7]));drawFoodDigit(x-3.5f,y-r-17.0f,mult,1.0f+mult*.08f);}
+ for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}float pulse=1.0f+0.08f*sinf(animationTime*5.2f+x*.013f+y*.009f);draw(circle(x,y,r*1.55f*pulse),GL_TRIANGLE_FAN,cr*.35f,cg*.35f,cb*.35f);drawStrawberry(x,y,r*1.18f,cr,cg,cb,pulse);int mult=std::max(1,std::min(9,(int)f[i+7]));drawFoodDigit(x-3.5f,y-r-17.0f,mult,1.0f+mult*.08f);}
  if(radarEnabled.load()){std::vector<float> lines;{std::lock_guard<std::mutex> lock(dataMutex);for(size_t k=0;k+1<radarTargets.size();k+=2){lines.push_back(radarX);lines.push_back(radarY);lines.push_back(radarTargets[k]);lines.push_back(radarTargets[k+1]);}}draw(lines,GL_LINES,.15f,.85f,1.0f);}
  for(size_t i=0;i+7<p.size();i+=8){float r=p[i+2],g=p[i+3],b=p[i+4],ang=p[i+5];int off=(int)p[i+6],cnt=(int)p[i+7];
-  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;float bodyRadius=13.0f+std::min(12.0f,(float)std::max(0,cnt-12)*.035f);auto body=ribbon(t,off,cnt,bodyRadius,uv);if(bodyTex)drawTextured(body,uv,GL_TRIANGLE_STRIP,bodyTex,r,g,b);else draw(body,GL_TRIANGLE_STRIP,r,g,b);}
-  float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),growth=(float)std::max(0,cnt-12),rad=22.0f+std::min(16.0f,growth*.045f);std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
+  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;float growth=(float)std::max(0,cnt-12),zoomComp=std::max(1.0f,hh/850.0f);float bodyRadius=(13.0f+std::min(8.0f,growth*.025f))*zoomComp;auto body=ribbon(t,off,cnt,bodyRadius,uv);if(bodyTex)drawTextured(body,uv,GL_TRIANGLE_STRIP,bodyTex,r,g,b);else draw(body,GL_TRIANGLE_STRIP,r,g,b);}
+  float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=(22.0f+std::min(14.0f,growth*.04f))*zoomComp;std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
   if(headTex)drawTextured(q,{1,0,0,0,0,1,1,1},GL_TRIANGLE_FAN,headTex,r,g,b);else draw(circle(x,y,20),GL_TRIANGLE_FAN,r,g,b);
  }
 }
