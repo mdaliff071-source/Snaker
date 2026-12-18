@@ -362,7 +362,7 @@ public class NativeGameActivity extends Activity {
         b.trail.add(0,new float[]{b.x,b.y});b.length=Math.min(240,18+b.score/2);while(b.trail.size()>b.length)b.trail.remove(b.trail.size()-1);
         for(int i=localFoods.size()-1;i>=0;i--){float[] food=localFoods.get(i);if(Math.hypot(b.x-food[0],b.y-food[1])<25){localFoods.remove(i);b.score+=(int)(10*food[6]);spawnFood();break;}}
     }
-    private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
+    private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+",\"skin\":\""+selectedSkin+"\"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
     @Override protected void onDestroy(){running=false;playing=false;handler.removeCallbacks(sendLoop);stopGameMusic();if(socket!=null)socket.close();super.onDestroy();}
     @Override public void onBackPressed(){if(customGLView!=null){customGLView.onPause();customGLView=null;showMenu();}else if(playing)showMenu();else super.onBackPressed();}
 }
