@@ -29,6 +29,26 @@ jobs:
           gradle-version: '8.7'
       - name: Build ARMv7 native APK
         run: gradle -p android-wrapper :app:assembleDebug
+      - name: Verify APK contents
+        shell: bash
+        run: |
+          APK="android-wrapper/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          HEADS=$(unzip -Z1 "$APK" | grep -Ec '^assets/heads/head_[0-9]{2}\\.png
+        with:
+          name: Snaker-Native-ARMv7-APK
+          path: android-wrapper/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+)
+          echo "Packaged PNG heads: $HEADS"
+          test "$HEADS" -eq 44
+          unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/libsnaker_native.so
+        with:
+          name: Snaker-Native-ARMv7-APK
+          path: android-wrapper/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+
+          echo "ARMv7 native library present"
       - uses: actions/upload-artifact@v4
         with:
           name: Snaker-Native-ARMv7-APK
