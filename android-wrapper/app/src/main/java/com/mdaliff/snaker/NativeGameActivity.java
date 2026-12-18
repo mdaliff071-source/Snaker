@@ -58,6 +58,9 @@ public class NativeGameActivity extends Activity {
     private int customMixMask=0;
     private SharedPreferences saveData;
     private int bestScore=0;
+    private int selectedHead=0;
+    private String selectedMode="CLASSIC";
+    private int portalCooldown=0;
     private MediaPlayer gameMusic;
     private static final int PICK_MUSIC_REQUEST=7301;
     private final String[] skins={"#9be34d","#52d9ef","#a78bfa","#ff9b4a","#ff78b7","#ffd45a"};
@@ -65,6 +68,7 @@ public class NativeGameActivity extends Activity {
 
     private native void nativeSetWorld(float[] players,float[] trails,float[] foods,float cameraX,float cameraY,float worldWidth,float worldHeight);
     private native void nativeSetBoost(boolean active);
+    private native void nativeSetHeadStyle(int style);
     private native void nativeSetRadar(boolean active,float[] targets,float localX,float localY);
     private native void nativeFoodEaten(float x,float y,int value);
 
@@ -73,6 +77,8 @@ public class NativeGameActivity extends Activity {
         saveData=getSharedPreferences("snaker_save",MODE_PRIVATE);
         bestScore=saveData.getInt("best_score",0);
         selectedSkin=saveData.getString("skin","#9be34d");
+        selectedHead=saveData.getInt("selected_head",0);
+        selectedMode=saveData.getString("game_mode","CLASSIC");
         getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);
         getWindow().setFlags(1024,1024);
         showMenu();
@@ -111,6 +117,10 @@ public class NativeGameActivity extends Activity {
         Button onlineBtn=button("PLAY ONLINE",0xff248b43);
         Button musicBtn=button("CHOOSE YOUR MP3 MUSIC",0xff7652b8);musicBtn.setOnClickListener(v->chooseGameMusic());
         Button customBtn=button("CUSTOM COLOUR • 3D JUICE LAB",0xffc05a9d);customBtn.setOnClickListener(v->showCustomizer());
+        Button headBtn=button("SELECT SNAKE HEAD  •  "+(selectedHead+1)+"/44",0xff267b9e);headBtn.setOnClickListener(v->showHeadPicker());
+        Button rotateBtn=button("ROTATE MODE",0xff6d58b5);rotateBtn.setOnClickListener(v->{selectedMode="ROTATE";saveData.edit().putString("game_mode",selectedMode).apply();Toast.makeText(this,"Rotate mode selected",Toast.LENGTH_SHORT).show();});
+        Button portalBtn=button("PORTAL MODE",0xffa34f9b);portalBtn.setOnClickListener(v->{selectedMode="PORTAL";saveData.edit().putString("game_mode",selectedMode).apply();Toast.makeText(this,"Portal mode selected",Toast.LENGTH_SHORT).show();});
+        Button classicBtn=button("CLASSIC MODE",0xff347b67);classicBtn.setOnClickListener(v->{selectedMode="CLASSIC";saveData.edit().putString("game_mode",selectedMode).apply();Toast.makeText(this,"Classic mode selected",Toast.LENGTH_SHORT).show();});
         TextView note=text("Offline: play without internet\nOnline: join the shared Snaker server",12,0xffa9c7e5,false);note.setGravity(Gravity.CENTER);
         status=text("Ready",12,0xff8fe5ff,false);status.setGravity(Gravity.CENTER);
         card.addView(title);card.addView(subtitle);card.addView(tagline,new LinearLayout.LayoutParams(-1,dp(38)));
@@ -120,11 +130,28 @@ public class NativeGameActivity extends Activity {
         addGap(card,dp(8));card.addView(onlineBtn,new LinearLayout.LayoutParams(-1,dp(52)));
         addGap(card,dp(10));card.addView(musicBtn,new LinearLayout.LayoutParams(-1,dp(46)));
         addGap(card,dp(8));card.addView(customBtn,new LinearLayout.LayoutParams(-1,dp(48)));
+        addGap(card,dp(8));card.addView(headBtn,new LinearLayout.LayoutParams(-1,dp(48)));
+        addGap(card,dp(6));card.addView(rotateBtn,new LinearLayout.LayoutParams(-1,dp(44)));
+        addGap(card,dp(6));card.addView(portalBtn,new LinearLayout.LayoutParams(-1,dp(44)));
+        addGap(card,dp(6));card.addView(classicBtn,new LinearLayout.LayoutParams(-1,dp(44)));
         addGap(card,dp(10));card.addView(note);addGap(card,dp(8));card.addView(status);
         FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(410)),-2,Gravity.CENTER);
-        menuRoot.addView(card,cp);setContentView(menuRoot);
+        ScrollView menuScroll=new ScrollView(this);menuScroll.setFillViewport(true);menuScroll.addView(card);menuRoot.addView(menuScroll,cp);setContentView(menuRoot);
         offline.setOnClickListener(v->{selectMenuSkin();startGame(false);});
         onlineBtn.setOnClickListener(v->{selectMenuSkin();startGame(true);});
+    }
+
+    private void showHeadPicker(){
+        FrameLayout rootPicker=new FrameLayout(this);rootPicker.setBackgroundColor(0xff071329);
+        LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);outer.setPadding(dp(14),dp(14),dp(14),dp(14));
+        TextView title=text("SELECT SNAKE HEAD",22,Color.WHITE,true);title.setGravity(Gravity.CENTER);
+        TextView info=text("Choose a character style. Your choice is saved.",12,0xffa9c7e5,false);info.setGravity(Gravity.CENTER);
+        Button back=button("BACK TO MENU",0xff405a79);back.setOnClickListener(v->showMenu());
+        GridLayout grid=new GridLayout(this);grid.setColumnCount(4);
+        String[] faces={"🐱","🐺","🐶","🐯","🐸","🐼","🦊","🐵","🐮","🐤","🐲","👻","🤡","🦉","🐙","🐷","🦄","👽","🦁","🐻","🐰","🐹","🐧","🦖","🐢","🦋","🐝","🦂","🦇","😈","🤖","👾","💀","🎃","🐍","🐳","🦈","🐬","🦜","🐨","🦝","🦓","🐴","🐔"};
+        for(int i=0;i<faces.length;i++){final int index=i;Button item=button(faces[i]+" / "+(i+1),0xff21466c);item.setTextSize(20);GridLayout.LayoutParams gp=new GridLayout.LayoutParams();gp.width=0;gp.height=dp(72);gp.columnSpec=GridLayout.spec(i%4,1f);gp.setMargins(dp(3),dp(3),dp(3),dp(3));grid.addView(item,gp);item.setOnClickListener(v->{selectedHead=index;saveData.edit().putInt("selected_head",index).apply();nativeSetHeadStyle(index);Toast.makeText(this,"Head "+(index+1)+" saved",Toast.LENGTH_SHORT).show();showMenu();});}
+        ScrollView scroll=new ScrollView(this);scroll.addView(grid);outer.addView(title);outer.addView(info);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));outer.addView(back,new LinearLayout.LayoutParams(-1,dp(48)));
+        rootPicker.addView(outer,new FrameLayout.LayoutParams(-1,-1));setContentView(rootPicker);
     }
 
     private void showCustomizer(){
@@ -248,7 +275,7 @@ public class NativeGameActivity extends Activity {
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
         saveData.edit().putString("player_name",savedName).putString("skin",selectedSkin).apply();
-        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;offlineDead=false;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=12;angle=0;boost=false;playerId="";
+        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;nativeSetHeadStyle(selectedHead);portalCooldown=0;offlineDead=false;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=12;angle=0;boost=false;playerId="";
         localX=16800;localY=16800;mapX=localX;mapY=localY;localTrail.clear();localFoods.clear();localCrates.clear();localMagnets.clear();offlineBots.clear();radarEnabled=true;synchronized(mapObjects){mapObjects.clear();}
         for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*5.5f,localY});
         for(int i=0;i<300;i++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,6+random.nextFloat()*5,0.95f,0.48f,0.18f,1+random.nextInt(9)});
@@ -332,7 +359,9 @@ public class NativeGameActivity extends Activity {
     private float[] array(ArrayList<Float> a){float[] r=new float[a.size()];for(int i=0;i<r.length;i++)r[i]=a.get(i);return r;}
     private void offlineTick(){
         if(offlineDead)return;
-        float speed=boost?8.5f:4.4f;localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
+        float speed=boost?8.5f:4.4f;if("ROTATE".equals(selectedMode))angle+=0.055f;
+        localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
+        if("PORTAL".equals(selectedMode)&&portalCooldown<=0){if(Math.hypot(localX-5200,localY-5200)<70){localX=28400;localY=28400;portalCooldown=30;}else if(Math.hypot(localX-28400,localY-28400)<70){localX=5200;localY=5200;portalCooldown=30;}}if(portalCooldown>0)portalCooldown--;
         localX=Math.max(80,Math.min(33520,localX));localY=Math.max(80,Math.min(33520,localY));mapX=localX;mapY=localY;if(miniMap!=null)miniMap.invalidate();
         localTrail.add(0,new float[]{localX,localY});localLength=Math.max(12,12+localScore/2);while(localTrail.size()>localLength)localTrail.remove(localTrail.size()-1);if(touchesTrail(localX,localY,localTrail,12,bodyCollisionRadius(localLength))){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));return;}
         for(int i=localFoods.size()-1;i>=0;i--){float[] food=localFoods.get(i);if(Math.hypot(localX-food[0],localY-food[1])<27+food[2]*.35f){localFoods.remove(i);int value=Math.round(10f*food[6]);localScore+=value;nativeFoodEaten(food[0],food[1],value);spawnFood();}}
