@@ -33,7 +33,9 @@ public class NativeGameActivity extends Activity {
     private WebSocketClient socket;
     private final Handler handler = new Handler();
     private volatile float angle = 0f;
-    private volatile boolean boost = false;\n    private volatile float cameraZoom=1.0f;\n    private ScaleGestureDetector zoomDetector;
+    private volatile boolean boost = false;
+    private volatile float cameraZoom=1.0f;
+    private ScaleGestureDetector zoomDetector;
     private volatile String playerId = "";
     private TextView status, scoreView, leaderboardView;
     private MiniMap miniMap;
@@ -295,7 +297,9 @@ public class NativeGameActivity extends Activity {
         if(!useOnline){int[] botColors={Color.rgb(255,90,90),Color.rgb(90,190,255),Color.rgb(255,190,60),Color.rgb(190,110,255),Color.rgb(70,230,170)};for(int i=0;i<20;i++){float bx=2500+random.nextFloat()*28600,by=2500+random.nextFloat()*28600,ba=random.nextFloat()*6.28318f;offlineBots.add(new Bot(bx,by,ba,3.7f+random.nextFloat()*1.0f,botColors[i%botColors.length]));}}
         for(int i=0;i<24;i++)localCrates.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
         for(int i=0;i<12;i++)localMagnets.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
-        surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);gameRenderer=new SnakerRenderer(this);gameRenderer.setSelectedHead(selectedHead);surface.setRenderer(gameRenderer);surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);\n        zoomDetector=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){public boolean onScale(ScaleGestureDetector detector){cameraZoom=Math.max(0.55f,Math.min(1.9f,cameraZoom*detector.getScaleFactor()));return true;}});\n        surface.setOnTouchListener((view,event)->{zoomDetector.onTouchEvent(event);return true;});
+        surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);gameRenderer=new SnakerRenderer(this);gameRenderer.setSelectedHead(selectedHead);surface.setRenderer(gameRenderer);surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        zoomDetector=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){public boolean onScale(ScaleGestureDetector detector){cameraZoom=Math.max(0.55f,Math.min(1.9f,cameraZoom*detector.getScaleFactor()));return true;}});
+        surface.setOnTouchListener((view,event)->{zoomDetector.onTouchEvent(event);return true;});
         gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(12),dp(12),0,0);gameLayer.addView(hud,hp);
