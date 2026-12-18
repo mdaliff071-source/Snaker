@@ -15,7 +15,8 @@ public class SnakerRenderer implements GLSurfaceView.Renderer {
     private static native void nativeSetTextures(int[] head,int hw,int hh,int[] body,int bw,int bh);
     private static native void nativeSetHeadTexture(int[] pixels,int width,int height);
     private volatile int selectedHead=0;
-    public void setSelectedHead(int index){selectedHead=Math.max(0,Math.min(43,index));loadSelectedHead();}
+    private volatile boolean glReady=false;
+    public void setSelectedHead(int index){selectedHead=Math.max(0,Math.min(43,index));if(glReady)loadSelectedHead();}
     private void loadSelectedHead(){
         Bitmap bmp=null;
         try(InputStream in=context.getAssets().open(String.format(java.util.Locale.US,"heads/head_%02d.png",selectedHead+1))){bmp=BitmapFactory.decodeStream(in);}catch(Exception ignored){}
@@ -49,6 +50,7 @@ public class SnakerRenderer implements GLSurfaceView.Renderer {
     }
     public void onSurfaceCreated(GL10 gl,EGLConfig config) {
         nativeOnContextCreated();
+        glReady=true;
         Bitmap b=bitmapBase64("body.png.b64");
         if(b!=null){int bw=b.getWidth(),bh=b.getHeight();int[] bp=new int[bw*bh];b.getPixels(bp,0,bw,0,0,bw,bh);nativeSetTextures(null,0,0,bp,bw,bh);b.recycle();}
         loadSelectedHead();
