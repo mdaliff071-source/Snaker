@@ -34,8 +34,8 @@ static GLuint makeTexture(JNIEnv* env,jintArray pixels,jint w,jint h){
  for(int i=0;i<w*h;i++){jint c=argb[i];rgba[i*4]=(c>>16)&255;rgba[i*4+1]=(c>>8)&255;rgba[i*4+2]=c&255;rgba[i*4+3]=(c>>24)&255;}
  GLuint t;glGenTextures(1,&t);glBindTexture(GL_TEXTURE_2D,t);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());return t;
 }
-static void draw(const std::vector<float>& xy,GLenum mode,float r,float g,float b){
- if(xy.empty())return;glUseProgram(program);glUniform4f(colorLoc,r,g,b,1);glUniform1f(useTexLoc,0);glUniform1f(timeLoc,animationTime);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,xy.data());glEnableVertexAttribArray(0);glDisableVertexAttribArray(1);glDrawArrays(mode,0,(GLsizei)xy.size()/2);
+static void draw(const std::vector<float>& xy,GLenum mode,float r,float g,float b,float alpha=1.0f){
+ if(xy.empty())return;glUseProgram(program);glUniform4f(colorLoc,r,g,b,std::max(0.0f,std::min(1.0f,alpha)));glUniform1f(useTexLoc,0);glUniform1f(timeLoc,animationTime);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,xy.data());glEnableVertexAttribArray(0);glDisableVertexAttribArray(1);glDrawArrays(mode,0,(GLsizei)xy.size()/2);
 }
 static void drawTextured(const std::vector<float>& xy,const std::vector<float>& uv,GLenum mode,GLuint tex,float r,float g,float b){
  if(xy.empty()||!tex)return;glUseProgram(program);glUniform4f(colorLoc,r,g,b,1);glUniform1f(useTexLoc,1);glUniform1f(timeLoc,animationTime);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);glUniform1i(glGetUniformLocation(program,"uTexture"),0);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,xy.data());glEnableVertexAttribArray(0);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,0,uv.data());glEnableVertexAttribArray(1);glDrawArrays(mode,0,(GLsizei)xy.size()/2);glDisableVertexAttribArray(1);
@@ -139,25 +139,31 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  const bool boosting=boostActive.load();
  for(auto it=boostParticles.begin();it!=boostParticles.end();){it->life-=1.0f/60.0f;if(it->life<=0){it=boostParticles.erase(it);continue;}it->x+=it->vx;it->y+=it->vy;it->vx*=0.985f;it->vy*=0.985f;++it;}
  if(boosting&&!p.empty()){
-   float backX=cameraX-cosf(localAngle)*27.0f,backY=cameraY-sinf(localAngle)*27.0f;
+   float cs=cosf(localAngle),sn=sinf(localAngle);
+   float headRadius=28.0f;
+   for(size_t i=0;i+7<p.size();i+=8){float dx=p[i]-cameraX,dy=p[i+1]-cameraY;if(dx*dx+dy*dy<=bestDist+0.001f){headRadius=(28.0f+sqrtf(std::max(0.0f,p[i+7]-12.0f))*2.0f)*std::max(1.0f,hh/420.0f);break;}}
    for(int n=0;n<2&&boostParticles.size()<48;n++){
-     float side=(particleRand()-.5f)*18.0f,spread=(particleRand()-.5f)*1.8f;
-     BoostParticle q;q.x=backX-sinf(localAngle)*side;q.y=backY+cosf(localAngle)*side;
-     q.vx=-cosf(localAngle)*(2.0f+particleRand()*2.2f)-sinf(localAngle)*spread;
-     q.vy=-sinf(localAngle)*(2.0f+particleRand()*2.2f)+cosf(localAngle)*spread;
-     q.maxLife=q.life=.28f+particleRand()*.34f;q.size=4.0f+particleRand()*5.0f;boostParticles.push_back(q);
+     float side=(n==0?-1.0f:1.0f)*(headRadius*.78f+particleRand()*2.5f);
+     float rear=headRadius*.80f+particleRand()*3.0f;
+     float spread=(particleRand()-.5f)*1.1f;
+     BoostParticle q;
+     q.x=cameraX-cs*rear-sn*side;
+     q.y=cameraY-sn*rear+cs*side;
+     q.vx=-cs*(2.8f+particleRand()*2.8f)-sn*(side>0?1.0f:-1.0f)*(1.0f+particleRand()*1.5f)-sn*spread;
+     q.vy=-sn*(2.8f+particleRand()*2.8f)+cs*(side>0?1.0f:-1.0f)*(1.0f+particleRand()*1.5f)+cs*spread;
+     q.maxLife=q.life=.34f+particleRand()*.38f;q.size=3.0f+particleRand()*4.0f;boostParticles.push_back(q);
    }
  }
- for(const auto& q:boostParticles){float k=std::max(0.0f,q.life/q.maxLife),r=q.size*(.45f+.55f*k);draw(circle(q.x,q.y,r*1.8f),GL_TRIANGLE_FAN,.03f,.34f+.25f*k, .95f);draw(circle(q.x,q.y,r*.62f),GL_TRIANGLE_FAN,.38f,.88f,1.0f);}
  for(auto it=eatParticles.begin();it!=eatParticles.end();){it->life-=1.0f/60.0f;if(it->life<=0){it=eatParticles.erase(it);continue;}it->x+=it->vx;it->y+=it->vy;it->vx*=.94f;it->vy*=.94f;float k=it->life/it->maxLife;draw(circle(it->x,it->y,it->size*k),GL_TRIANGLE_FAN,1.0f,.65f+.25f*k,.12f);++it;}
  // Food, unopened crates and magnets share an 8-float world-object record.
  for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}float pulse=1.0f+0.08f*sinf(animationTime*5.2f+x*.013f+y*.009f);draw(circle(x,y,r*1.55f*pulse),GL_TRIANGLE_FAN,cr*.35f,cg*.35f,cb*.35f);drawSpaceFood(x,y,r*1.18f,cr,cg,cb,pulse);int mult=std::max(1,std::min(9,(int)f[i+7]));drawFoodDigit(x-3.5f,y-r-17.0f,mult,1.0f+mult*.08f);}
  if(radarEnabled.load()){std::vector<float> lines;{std::lock_guard<std::mutex> lock(dataMutex);for(size_t k=0;k+1<radarTargets.size();k+=2){lines.push_back(radarX);lines.push_back(radarY);lines.push_back(radarTargets[k]);lines.push_back(radarTargets[k+1]);}}draw(lines,GL_LINES,.15f,.85f,1.0f);}
  for(size_t i=0;i+7<p.size();i+=8){float r=p[i+2],g=p[i+3],b=p[i+4],ang=p[i+5];int off=(int)p[i+6],cnt=(int)p[i+7];float growth=(float)std::max(0,cnt-12),zoomComp=std::max(1.0f,hh/420.0f);
-  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;float bodyRadius=(14.0f+sqrtf(growth)*0.95f)*zoomComp;auto outline=ribbon(t,off,cnt,bodyRadius+3.5f,uv);draw(outline,GL_TRIANGLE_STRIP,.018f,.055f,.12f);uv.clear();auto body=ribbon(t,off,cnt,bodyRadius,uv);draw(body,GL_TRIANGLE_STRIP,r,g,b);for(int paw=3;paw<cnt-2;paw+=9){int at=(off+paw)*2;float dx=t[at+2]-t[at-2],dy=t[at+3]-t[at-1];drawCatPaw(t[at],t[at+1],dx,dy,bodyRadius*.88f,.10f+r*.12f,.10f+g*.12f,.13f+b*.12f);}std::vector<float> shine;shine.reserve(body.size()/2);for(size_t z=0;z+3<body.size();z+=4){shine.push_back(body[z]*.64f+body[z+2]*.36f);shine.push_back(body[z+1]*.64f+body[z+3]*.36f);}glLineWidth(3.0f);draw(shine,GL_LINE_STRIP,std::min(1.0f,r*1.35f+.20f),std::min(1.0f,g*1.35f+.20f),std::min(1.0f,b*1.35f+.20f));glLineWidth(1.0f);
+  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;float bodyRadius=(14.0f+sqrtf(growth)*0.95f)*zoomComp;auto shadow=ribbon(t,off,cnt,bodyRadius+5.0f,uv);for(size_t z=1;z<shadow.size();z+=2)shadow[z]+=bodyRadius*.24f;draw(shadow,GL_TRIANGLE_STRIP,.005f,.012f,.028f,.34f);uv.clear();auto outline=ribbon(t,off,cnt,bodyRadius+3.5f,uv);draw(outline,GL_TRIANGLE_STRIP,.018f,.055f,.12f);uv.clear();auto body=ribbon(t,off,cnt,bodyRadius,uv);draw(body,GL_TRIANGLE_STRIP,r,g,b);for(int paw=3;paw<cnt-2;paw+=9){int at=(off+paw)*2;float dx=t[at+2]-t[at-2],dy=t[at+3]-t[at-1];drawCatPaw(t[at],t[at+1],dx,dy,bodyRadius*.88f,.10f+r*.12f,.10f+g*.12f,.13f+b*.12f);}std::vector<float> shine;shine.reserve(body.size()/2);for(size_t z=0;z+3<body.size();z+=4){shine.push_back(body[z]*.64f+body[z+2]*.36f);shine.push_back(body[z+1]*.64f+body[z+3]*.36f);}glLineWidth(3.0f);draw(shine,GL_LINE_STRIP,std::min(1.0f,r*1.35f+.20f),std::min(1.0f,g*1.35f+.20f),std::min(1.0f,b*1.35f+.20f));glLineWidth(1.0f);
 
   }
-  float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=(28.0f+sqrtf(growth)*2.0f)*zoomComp;draw(circle(x,y,rad*1.24f),GL_TRIANGLE_FAN,r*.22f,g*.22f,b*.22f);std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
+  float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=(28.0f+sqrtf(growth)*2.0f)*zoomComp;draw(circle(x+rad*.10f,y+rad*.22f,rad*1.30f),GL_TRIANGLE_FAN,.005f,.012f,.025f,.30f);draw(circle(x,y,rad*1.24f),GL_TRIANGLE_FAN,r*.22f,g*.22f,b*.22f);std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
   if(headTex){static const float headPalette[8][3]={{1,1,1},{.55f,.88f,1},{.78f,.62f,1},{1,.66f,.42f},{1,.55f,.78f},{.95f,.92f,.58f},{.68f,1,.65f},{.95f,.72f,.95f}};int hs=headStyle.load()%8;drawTextured(q,{1,0,0,0,0,1,1,1},GL_TRIANGLE_FAN,headTex,1.0f,1.0f,1.0f);}else{draw(circle(x,y,rad*1.08f),GL_TRIANGLE_FAN,.04f,.36f,.92f);draw(circle(x,y,rad*.91f),GL_TRIANGLE_FAN,.10f,.72f,1.0f);draw(circle(x+cs*rad*.18f-sn*rad*.34f,y+sn*rad*.18f+cs*rad*.34f,rad*.61f),GL_TRIANGLE_FAN,r,g,b);float ex=x+cs*rad*.30f,ey=y+sn*rad*.30f;draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);}
  }
+ for(const auto& q:boostParticles){float k=std::max(0.0f,q.life/q.maxLife),r=q.size*(.35f+.65f*k);std::vector<float> streak={q.x-q.vx*2.2f,q.y-q.vy*2.2f,q.x,q.y};draw(streak,GL_LINES,.18f,.72f,1.0f,.34f*k);draw(circle(q.x,q.y,r*2.2f),GL_TRIANGLE_FAN,.04f,.34f,.95f,.16f*k);draw(circle(q.x,q.y,r*1.25f),GL_TRIANGLE_FAN,.12f,.70f,1.0f,.48f*k);draw(circle(q.x,q.y,r*.48f),GL_TRIANGLE_FAN,.82f,.96f,1.0f,.90f*k);}
 }
