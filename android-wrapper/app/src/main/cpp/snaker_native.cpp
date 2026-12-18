@@ -9,7 +9,7 @@
 
 static std::mutex dataMutex;
 static std::vector<float> players,trails,foods;
-static float camX=16800,camY=16800,camHeight=850;
+static float camX=16800,camY=16800,camHeight=850,renderHeight=850;
 static GLuint program=0,headTex=0,bodyTex=0,bgTex=0;
 static GLint colorLoc=-1,viewLoc=-1,useTexLoc=-1;
 static std::atomic<bool> boostActive(false);
@@ -59,7 +59,7 @@ static void drawFoodDigit(float x,float y,int digit,float scale){
 }
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeRender(JNIEnv*,jobject,jint w,jint h){
  initGL();glViewport(0,0,w,h);glClearColor(.012f,.035f,.105f,1);glClear(GL_COLOR_BUFFER_BIT);
- float aspect=(float)w/std::max(1,h),hh=camHeight,hw=hh*aspect,cameraX=16800,cameraY=16800;std::vector<float> p,t,f;{std::lock_guard<std::mutex> lock(dataMutex);p=players;t=trails;f=foods;cameraX=camX;cameraY=camY;}
+ float aspect=(float)w/std::max(1,h),hh=850,hw=hh*aspect,cameraX=16800,cameraY=16800;std::vector<float> p,t,f;{std::lock_guard<std::mutex> lock(dataMutex);p=players;t=trails;f=foods;cameraX=camX;cameraY=camY;renderHeight+=(camHeight-renderHeight)*0.06f;hh=renderHeight;hw=hh*aspect;}
  glUseProgram(program);glUniform4f(viewLoc,cameraX,cameraY,hw,hh);
  if(bgTex){std::vector<float> bg={cameraX-hw,cameraY-hh,cameraX+hw,cameraY-hh,cameraX-hw,cameraY+hh,cameraX+hw,cameraY+hh};std::vector<float> uv={0,0,1,0,0,1,1,1};drawTextured(bg,uv,GL_TRIANGLE_STRIP,bgTex,1,1,1);}
  // Neon arena grid and tiny stars, rendered in world space around the camera.
