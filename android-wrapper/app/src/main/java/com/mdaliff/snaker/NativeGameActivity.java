@@ -160,8 +160,8 @@ public class NativeGameActivity extends Activity {
     private static class ScoreEntry { final String name; final int score; ScoreEntry(String n,int s){name=n;score=s;} }
     private void showLeaderboard(ArrayList<ScoreEntry> entries,String mode){
         Collections.sort(entries,(a,b)->Integer.compare(b.score,a.score));
-        StringBuilder out=new StringBuilder(mode).append(" TOP 5\\n");
-        for(int i=0;i<Math.min(5,entries.size());i++){ScoreEntry e=entries.get(i);out.append(i+1).append(". ").append(e.name).append("  ").append(String.format(java.util.Locale.US,"%,d",e.score)).append("\\n");}
+        StringBuilder out=new StringBuilder(mode).append(" TOP 5\n");
+        for(int i=0;i<Math.min(5,entries.size());i++){ScoreEntry e=entries.get(i);out.append(i+1).append(". ").append(e.name).append("  ").append(String.format(java.util.Locale.US,"%,d",e.score)).append("\n");}
         String value=out.toString().trim();runOnUiThread(()->{if(leaderboardView!=null)leaderboardView.setText(value);});
     }
 
@@ -179,7 +179,7 @@ public class NativeGameActivity extends Activity {
         gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(12),dp(12),0,0);gameLayer.addView(hud,hp);
-        leaderboardView=text("LEADERBOARD\\nLoading…",11,0xffe8f5ff,true);leaderboardView.setPadding(dp(10),dp(8),dp(10),dp(8));leaderboardView.setBackground(panel(0xdd102b49,0xff328bd0));FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(190),-2,Gravity.TOP|Gravity.LEFT);lp.setMargins(dp(12),dp(66),0,0);gameLayer.addView(leaderboardView,lp);
+        leaderboardView=text("LEADERBOARD\nLoading…",11,0xffe8f5ff,true);leaderboardView.setPadding(dp(10),dp(8),dp(10),dp(8));leaderboardView.setBackground(panel(0xdd102b49,0xff328bd0));FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(190),-2,Gravity.TOP|Gravity.LEFT);lp.setMargins(dp(12),dp(66),0,0);gameLayer.addView(leaderboardView,lp);
         status=text(useOnline?"Connecting…":"OFFLINE MODE",11,Color.WHITE,true);status.setPadding(dp(10),dp(7),dp(10),dp(7));status.setBackground(panel(0xdd102b49,0xff328bd0));
         FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);sp.topMargin=dp(12);gameLayer.addView(status,sp);
         Button back=button("MENU",0xff334f70);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(82),dp(46),Gravity.TOP|Gravity.RIGHT);bp.setMargins(0,dp(10),dp(10),0);gameLayer.addView(back,bp);back.setOnClickListener(v->showMenu());
