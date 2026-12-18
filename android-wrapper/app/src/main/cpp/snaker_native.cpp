@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
+#include <utility>
 
 static std::mutex dataMutex;
 static std::vector<float> players,trails,foods;
