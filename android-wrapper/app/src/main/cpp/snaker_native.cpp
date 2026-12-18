@@ -104,7 +104,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeS
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetTextures(JNIEnv* env,jclass,jintArray h,jint hw,jint hh,jintArray b,jint bw,jint bh){initGL();if(headTex)glDeleteTextures(1,&headTex);if(bodyTex)glDeleteTextures(1,&bodyTex);headTex=makeTexture(env,h,hw,hh);bodyTex=makeTexture(env,b,bw,bh);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetHeadTexture(JNIEnv* env,jclass,jintArray px,jint w,jint h){initGL();if(headTex)glDeleteTextures(1,&headTex);headTex=makeTexture(env,px,w,h);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetWorld(JNIEnv* env,jobject,jfloatArray p,jfloatArray t,jfloatArray f,jfloat cx,jfloat cy,jfloat cameraHeight,jfloat){
- std::lock_guard<std::mutex> lock(dataMutex);auto cp=[&](jfloatArray a,std::vector<float>& o){jsize n=a?env->GetArrayLength(a):0;o.resize(n);if(n)env->GetFloatArrayRegion(a,0,n,o.data());};cp(p,players);cp(t,trails);cp(f,foods);camX=cx;camY=cy;camHeight=std::max(420.0f,std::min(1200.0f,cameraHeight));
+ std::lock_guard<std::mutex> lock(dataMutex);auto cp=[&](jfloatArray a,std::vector<float>& o){jsize n=a?env->GetArrayLength(a):0;o.resize(n);if(n)env->GetFloatArrayRegion(a,0,n,o.data());};cp(p,players);cp(t,trails);cp(f,foods);camX=cx;camY=cy;camHeight=std::max(260.0f,std::min(1400.0f,cameraHeight));
 }
 static void drawFoodDigit(float x,float y,int digit,float scale){
  static const int segs[10][7]={{1,1,1,1,1,1,0},{0,1,1,0,0,0,0},{1,1,0,1,1,0,1},{1,1,1,1,0,0,1},{0,1,1,0,0,1,1},{1,0,1,1,0,1,1},{1,0,1,1,1,1,1},{1,1,1,0,0,0,0},{1,1,1,1,1,1,1},{1,1,1,1,0,1,1}};
