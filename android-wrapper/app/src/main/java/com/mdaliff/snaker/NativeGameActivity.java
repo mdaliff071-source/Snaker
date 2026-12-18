@@ -151,7 +151,7 @@ public class NativeGameActivity extends Activity {
         Button blend=button("BLEND JUICE  ✦  MIX SELECTED FOODS",0xffb56b22);
         Button apply=button("APPLY BODY COLOUR",0xff218d59);
         TextView mixStatus=text("Pick ingredients and blend a new colour.",12,0xffd6e8fb,false);mixStatus.setGravity(Gravity.CENTER);
-        blend.setOnClickListener(v->{if(customMixMask==0){Toast.makeText(this,"Pehle kam se kam ek food choose karo",Toast.LENGTH_SHORT).show();return;}int[] cs=foodColors;int rr=0,gg=0,bb=0,n=0;for(int i=0;i<cs.length;i++)if((customMixMask&(1<<i))!=0){rr+=Color.red(cs[i]);gg+=Color.green(cs[i]);bb+=Color.blue(cs[i]);n++;}int mixed=Color.rgb(rr/n,gg/n,bb/n);selectedSkin=String.format(java.util.Locale.US,"#%06X",0xffffff&mixed);customGLView.setSnakeColor(mixed);mixStatus.setText("JUICE MIXED!  "+selectedSkin+"  •  Ready to apply");customMixMask=0;customGLView.setIngredients(0);});
+        blend.setOnClickListener(v->{if(customMixMask==0){Toast.makeText(this,"Pehle kam se kam ek food choose karo",Toast.LENGTH_SHORT).show();return;}int[] cs=foodColors;int rr=0,gg=0,bb=0,n=0;for(int i=0;i<cs.length;i++)if((customMixMask&(1<<i))!=0){rr+=Color.red(cs[i]);gg+=Color.green(cs[i]);bb+=Color.blue(cs[i]);n++;}int mixed=Color.rgb(rr/n,gg/n,bb/n);selectedSkin=String.format(java.util.Locale.US,"#%06X",0xffffff&mixed);customGLView.setSnakeColor(mixed);customGLView.setJuiceColor(mixed);mixStatus.setText("JUICE MIXED!  "+selectedSkin+"  •  Ready to apply");customMixMask=0;customGLView.setIngredients(0);});
         apply.setOnClickListener(v->{saveData.edit().putString("skin",selectedSkin).apply();Toast.makeText(this,"Snake body colour saved!",Toast.LENGTH_SHORT).show();if(customGLView!=null){customGLView.onPause();customGLView=null;}showMenu();});
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);
         panel.addView(heading);panel.addView(help);addGap(panel,dp(8));panel.addView(paletteTitle);panel.addView(palette,new LinearLayout.LayoutParams(-1,dp(46)));addGap(panel,dp(8));panel.addView(foodTitle);panel.addView(foods,new LinearLayout.LayoutParams(-1,dp(52)));addGap(panel,dp(8));panel.addView(blend,new LinearLayout.LayoutParams(-1,dp(48)));panel.addView(mixStatus);addGap(panel,dp(6));panel.addView(apply,new LinearLayout.LayoutParams(-1,dp(48)));panel.addView(back,new LinearLayout.LayoutParams(-1,dp(44)));
@@ -160,10 +160,11 @@ public class NativeGameActivity extends Activity {
 
     private static class CustomizerGLView extends GLSurfaceView implements GLSurfaceView.Renderer {
         private final float[] projection=new float[16],view=new float[16],vp=new float[16],model=new float[16],mvp=new float[16];
-        private FloatBuffer sphere,cube,cylinder;private int program,posLoc,mvpLoc,modelLoc,colorLoc;private volatile int snakeColor;private volatile int ingredients;
+        private FloatBuffer sphere,cube,cylinder;private int program,posLoc,mvpLoc,modelLoc,colorLoc;private volatile int snakeColor;private volatile int ingredients;private volatile int juiceColor=0xff7acbde;
         CustomizerGLView(android.content.Context c,int color){super(c);snakeColor=color;setEGLContextClientVersion(2);setRenderer(this);setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);}
         void setSnakeColor(int c){snakeColor=c;}
         void setIngredients(int m){ingredients=m;}
+        void setJuiceColor(int c){juiceColor=c;}
         private FloatBuffer buffer(float[] a){FloatBuffer b=ByteBuffer.allocateDirect(a.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();b.put(a).position(0);return b;}
         private float[] sphereData(){ArrayList<Float> out=new ArrayList<>();int lat=16,lon=24;for(int y=0;y<lat;y++){float a0=(float)Math.PI*y/lat,a1=(float)Math.PI*(y+1)/lat;for(int x=0;x<lon;x++){float b0=(float)(2*Math.PI*x/lon),b1=(float)(2*Math.PI*(x+1)/lon);float[][] q={{(float)Math.sin(a0)*(float)Math.cos(b0),(float)Math.cos(a0),(float)Math.sin(a0)*(float)Math.sin(b0)},{(float)Math.sin(a1)*(float)Math.cos(b0),(float)Math.cos(a1),(float)Math.sin(a1)*(float)Math.sin(b0)},{(float)Math.sin(a1)*(float)Math.cos(b1),(float)Math.cos(a1),(float)Math.sin(a1)*(float)Math.sin(b1)},{(float)Math.sin(a0)*(float)Math.cos(b1),(float)Math.cos(a0),(float)Math.sin(a0)*(float)Math.sin(b1)}};int[] ix={0,1,2,0,2,3};for(int k:ix){for(int z=0;z<3;z++)out.add(q[k][z]);for(int z=0;z<3;z++)out.add(q[k][z]);}}}float[] r=new float[out.size()];for(int i=0;i<r.length;i++)r[i]=out.get(i);return r;}
         private float[] cubeData(){ArrayList<Float> a=new ArrayList<>();float[][] faces={{0,0,1,-1,-1,1,1,-1,1,1,1,1,-1,1,1},{0,0,-1,1,-1,-1,-1,-1,-1,-1,1,-1,1,1,-1},{1,0,0,1,-1,1,1,-1,-1,1,1,-1,1,1,1},{-1,0,0,-1,-1,-1,-1,-1,1,-1,1,1,-1,1,-1},{0,1,0,-1,1,1,1,1,1,1,1,-1,-1,1,-1},{0,-1,0,-1,-1,-1,1,-1,-1,1,-1,1,-1,-1,1}};int[] ix={0,1,2,0,2,3};for(float[] f:faces){float[][] q={{f[3],f[4],f[5]},{f[6],f[7],f[8]},{f[9],f[10],f[11]},{f[12],f[13],f[14]}};for(int k:ix){for(int z=0;z<3;z++)a.add(q[k][z]);a.add(f[0]);a.add(f[1]);a.add(f[2]);}}float[] r=new float[a.size()];for(int i=0;i<r.length;i++)r[i]=a.get(i);return r;}
@@ -185,7 +186,7 @@ public class NativeGameActivity extends Activity {
             // 3D blender body, glass jar, lid and juice.
             object(cube,36,1.75f,.25f,0,.62f,.34f,.48f,0xff42627d);
             object(cylinder,32*6,1.75f,1.15f,0,.43f,.72f,.43f,0xff9bd5e8);
-            object(cylinder,32*6,1.75f,1.12f,.02f,.34f,.54f,.34f,ingredients==0?0xff7acbde:mixColor(ingredients));
+            object(cylinder,32*6,1.75f,1.12f,.02f,.34f,.54f,.34f,juiceColor);
             object(cube,36,1.75f,1.93f,0,.47f,.10f,.47f,0xff253d59);
             object(sphere,16*24*6,1.75f,2.13f,0,.12f,.14f,.12f,0xffe2f4ff);
             int[] fc={0xffe94369,0xffffad32,0xffffe34d,0xff8154d9,0xff76c94c};for(int i=0;i<5;i++)if((ingredients&(1<<i))!=0)object(sphere,16*24*6,1.15f+i*.29f,.35f,.72f,.12f,.12f,.12f,fc[i]);
@@ -363,5 +364,5 @@ public class NativeGameActivity extends Activity {
     }
     private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
     @Override protected void onDestroy(){running=false;playing=false;handler.removeCallbacks(sendLoop);stopGameMusic();if(socket!=null)socket.close();super.onDestroy();}
-    @Override public void onBackPressed(){if(playing)showMenu();else super.onBackPressed();}
+    @Override public void onBackPressed(){if(customGLView!=null){customGLView.onPause();customGLView=null;showMenu();}else if(playing)showMenu();else super.onBackPressed();}
 }
