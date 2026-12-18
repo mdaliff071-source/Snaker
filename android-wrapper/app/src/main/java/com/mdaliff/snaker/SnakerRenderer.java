@@ -20,6 +20,7 @@ public class SnakerRenderer implements GLSurfaceView.Renderer {
     private void loadSelectedHead(){
         Bitmap bmp=null;
         try(InputStream in=context.getAssets().open(String.format(java.util.Locale.US,"heads/head_%02d.png",selectedHead+1))){bmp=BitmapFactory.decodeStream(in);}catch(Exception ignored){}
+        if(bmp==null)bmp=bitmapBase64("head.png.b64");
         if(bmp!=null){int w=bmp.getWidth(),h=bmp.getHeight();int[] px=new int[w*h];bmp.getPixels(px,0,w,0,0,w,h);nativeSetHeadTexture(px,w,h);bmp.recycle();}
     }
     private static native void nativeOnContextCreated();
