@@ -298,7 +298,8 @@ public class NativeGameActivity extends Activity {
         try{
             String raw=nameInput.getText().toString().trim();if(raw.length()==0)raw="Player";
             String name=URLEncoder.encode(raw.length()>16?raw.substring(0,16):raw,"UTF-8");
-            socket=new WebSocketClient(new URI("wss://snaker.mdaliff071.workers.dev/ws?name="+name+"&skin="+selectedSkin)){
+            String encodedSkin=URLEncoder.encode(selectedSkin,"UTF-8");
+            socket=new WebSocketClient(new URI("wss://snaker.mdaliff071.workers.dev/ws?name="+name+"&skin="+encodedSkin)){
                 public void onOpen(ServerHandshake h){runOnUiThread(()->status.setText("ONLINE • CONNECTED"));}
                 public void onMessage(String m){handleMessage(m);}
                 public void onClose(int c,String r,boolean remote){runOnUiThread(()->{if(playing)status.setText("DISCONNECTED");});}
