@@ -143,7 +143,7 @@
           crateModel = { vertices, body, lid };
         }
         let socket = null, myId = null, zoomLevel = 1, showHitboxes = false, state = { players: [], foods: [], crates: [], world: { w: 33600, h: 33600 } }, angle = 0, playing = false, raf = 0, lastSend = 0, boosting = false, particles = [];
-        const nameInput = $("name"), skinInput = $("skin"), joystick = $("joystick"), knob = joystick.querySelector("i"), boostBtn = $("boost");
+        const nameInput = $("name"), skinInput = $("skin"), customSkinInput = $("custom-skin"), joystick = $("joystick"), knob = joystick.querySelector("i"), boostBtn = $("boost");
         const customPanel = $("custom-panel"), stage = $("custom-stage"), target = $("custom-target"), widthInput = $("custom-width"), heightInput = $("custom-height"), rotationInput = $("custom-rotation"), colorInput = $("custom-color");
         const portraitMode = $("custom-portrait"), landscapeMode = $("custom-landscape");
         function setEditorLayout(mode) {
@@ -453,7 +453,15 @@
         applyGameUI();
         nameInput.value = localStorage.getItem("snaker-name") || "";
         skinInput.value = localStorage.getItem("snaker-skin") || skinInput.value;
-        skinInput.addEventListener("change", () => localStorage.setItem("snaker-skin", skinInput.value));
+        if (customSkinInput) customSkinInput.value = skinInput.value;
+        skinInput.addEventListener("change", () => {
+          if (customSkinInput) customSkinInput.value = skinInput.value;
+          localStorage.setItem("snaker-skin", skinInput.value);
+        });
+        if (customSkinInput) customSkinInput.addEventListener("input", () => {
+          skinInput.value = customSkinInput.value;
+          localStorage.setItem("snaker-skin", customSkinInput.value);
+        });
         function resize() {
           const d = Math.min(devicePixelRatio || 1, 1);
           canvas.width = Math.floor(innerWidth * d);
@@ -691,7 +699,7 @@
           if (!playing) return;
           raf = requestAnimationFrame(loop);
           if ((socket == null ? void 0 : socket.readyState) === 1 && t - lastSend > 50) {
-            socket.send(JSON.stringify({ angle, boost: boosting }));
+            socket.send(JSON.stringify({ angle, boost: boosting, skin: skinInput.value }));
             lastSend = t;
           }
           if (t - lastFrame >= 1e3 / 30) {
