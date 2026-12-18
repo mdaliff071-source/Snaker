@@ -32,6 +32,44 @@ tasks.register('copySnakerNativeAssets', Copy) {
     }
     into("$projectDir/src/main/assets")
 }
+
+tasks.register('generateSnakeHeadAssets') {
+    outputs.dir("$projectDir/src/main/assets/heads")
+    doLast {
+        def dir = file("$projectDir/src/main/assets/heads")
+        dir.mkdirs()
+        def palette = [[255,94,118],[63,205,255],[172,116,255],[255,169,65],[255,113,185],[255,214,83],[112,225,137],[92,133,255],[255,126,89],[79,220,199],[205,117,88]]
+        (0..<44).each { i ->
+            def image = new java.awt.image.BufferedImage(128,128,java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            def g = image.createGraphics()
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+            def rgb = palette[i % palette.size()]
+            def base = new java.awt.Color(rgb[0],rgb[1],rgb[2])
+            g.setPaint(new java.awt.GradientPaint(28,20,base.brighter(),100,112,base.darker()))
+            g.fill(new java.awt.geom.Ellipse2D.Float(9,9,110,110))
+            g.setStroke(new java.awt.BasicStroke(5f));g.setColor(new java.awt.Color(233,248,255));g.draw(new java.awt.geom.Ellipse2D.Float(11,11,106,106))
+            g.setColor(new java.awt.Color(255,255,255,75));g.fill(new java.awt.geom.Ellipse2D.Float(25,22,34,18))
+            float eyeY = (i % 4 == 1) ? 64f : 57f
+            float sep = (i % 4 == 2) ? 18f : 23f
+            [-1,1].each { side ->
+                float ex=64f+side*sep
+                g.setColor(java.awt.Color.WHITE);g.fill(new java.awt.geom.Ellipse2D.Float(ex-15,eyeY-19,30,39))
+                g.setColor(new java.awt.Color(20,36,59));float px=ex+(i%3-1)*2;g.fill(new java.awt.geom.Ellipse2D.Float(px-9,eyeY-7,18,18))
+                g.setColor(java.awt.Color.WHITE);g.fill(new java.awt.geom.Ellipse2D.Float(px-5,eyeY-6,7,7))
+            }
+            g.setColor(new java.awt.Color(23,48,74));g.setStroke(new java.awt.BasicStroke(4f));g.draw(new java.awt.geom.Arc2D.Float(49,74,30,22,15,150,java.awt.geom.Arc2D.OPEN))
+            if(i%3==0){g.setColor(new java.awt.Color(255,241,166));g.fill(new java.awt.geom.Ellipse2D.Float(55,6,18,18));g.fill(new java.awt.geom.Ellipse2D.Float(44,14,10,10));g.fill(new java.awt.geom.Ellipse2D.Float(74,14,10,10))}
+            else if(i%3==1){g.setColor(new java.awt.Color(232,245,255));def a=new java.awt.geom.Path2D.Float();a.moveTo(28,29);a.lineTo(19,5);a.lineTo(45,24);a.closePath();g.fill(a);def b=new java.awt.geom.Path2D.Float();b.moveTo(100,29);b.lineTo(109,5);b.lineTo(83,24);b.closePath();g.fill(b)}
+            else{g.setColor(new java.awt.Color(39,59,97));g.fillRoundRect(30,13,68,16,8,8);g.setColor(new java.awt.Color(116,239,255));g.fillRoundRect(35,16,26,9,5,5);g.fillRoundRect(67,16,26,9,5,5)}
+            g.dispose()
+            javax.imageio.ImageIO.write(image,"png",new File(dir,String.format(java.util.Locale.US,"head_%02d.png",i+1)))
+        }
+    }
+}
+tasks.named('preBuild').configure {
+    dependsOn 'generateSnakeHeadAssets'
+}
+
 tasks.named('preBuild').configure {
     dependsOn 'copySnakerNativeAssets'
 }
