@@ -10,6 +10,11 @@ import android.os.Handler;
 import android.graphics.*;
 import android.view.*;
 import android.opengl.GLSurfaceView;
+import android.opengl.GLES20;
+import android.opengl.Matrix;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 import org.java_websocket.client.WebSocketClient;
@@ -49,6 +54,8 @@ public class NativeGameActivity extends Activity {
     private int localScore=0, localLength=90;
     private boolean offlineDead=false;
     private String selectedSkin="#9be34d";
+    private CustomizerGLView customGLView;
+    private int customMixMask=0;
     private SharedPreferences saveData;
     private int bestScore=0;
     private MediaPlayer gameMusic;
@@ -87,6 +94,7 @@ public class NativeGameActivity extends Activity {
         bg.setCornerRadius(dp(14));b.setBackground(bg);return b;
     }
     private void showMenu(){
+        if(customGLView!=null){customGLView.onPause();customGLView=null;}
         playing=false;online=false;boost=false;nativeSetBoost(false);
         stopGameMusic();
         if(socket!=null){socket.close();socket=null;}
@@ -102,6 +110,7 @@ public class NativeGameActivity extends Activity {
         Button offline=button("PLAY OFFLINE",0xff1489bf);
         Button onlineBtn=button("PLAY ONLINE",0xff248b43);
         Button musicBtn=button("CHOOSE YOUR MP3 MUSIC",0xff7652b8);musicBtn.setOnClickListener(v->chooseGameMusic());
+        Button customBtn=button("CUSTOM COLOUR • 3D JUICE LAB",0xffc05a9d);customBtn.setOnClickListener(v->showCustomizer());
         TextView note=text("Offline: play without internet\nOnline: join the shared Snaker server",12,0xffa9c7e5,false);note.setGravity(Gravity.CENTER);
         status=text("Ready",12,0xff8fe5ff,false);status.setGravity(Gravity.CENTER);
         card.addView(title);card.addView(subtitle);card.addView(tagline,new LinearLayout.LayoutParams(-1,dp(38)));
@@ -110,11 +119,78 @@ public class NativeGameActivity extends Activity {
         addGap(card,dp(16));card.addView(offline,new LinearLayout.LayoutParams(-1,dp(52)));
         addGap(card,dp(8));card.addView(onlineBtn,new LinearLayout.LayoutParams(-1,dp(52)));
         addGap(card,dp(10));card.addView(musicBtn,new LinearLayout.LayoutParams(-1,dp(46)));
+        addGap(card,dp(8));card.addView(customBtn,new LinearLayout.LayoutParams(-1,dp(48)));
         addGap(card,dp(10));card.addView(note);addGap(card,dp(8));card.addView(status);
         FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(410)),-2,Gravity.CENTER);
         menuRoot.addView(card,cp);setContentView(menuRoot);
         offline.setOnClickListener(v->{selectedSkin=skins[Math.max(0,skinPicker.getSelectedItemPosition())];startGame(false);});
         onlineBtn.setOnClickListener(v->{selectedSkin=skins[Math.max(0,skinPicker.getSelectedItemPosition())];startGame(true);});
+    }
+
+    private void showCustomizer(){
+        playing=false;
+        FrameLayout room=new FrameLayout(this);
+        room.setBackgroundColor(0xff071329);
+        customGLView=new CustomizerGLView(this,Color.parseColor(selectedSkin));
+        FrameLayout.LayoutParams sceneParams=new FrameLayout.LayoutParams(-1,dp(270),Gravity.TOP);
+        room.addView(customGLView,sceneParams);
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),dp(12),dp(16),dp(18));panel.setBackground(panel(0xee102743,0xff4c86bd));
+        TextView heading=text("3D JUICE LAB",22,Color.WHITE,true);heading.setGravity(Gravity.CENTER);
+        TextView help=text("Choose foods, blend a colour, then apply it to your snake.",12,0xffc6e3fa,false);help.setGravity(Gravity.CENTER);
+        Button back=button("BACK TO MENU",0xff405a79);back.setOnClickListener(v->{if(customGLView!=null){customGLView.onPause();customGLView=null;}showMenu();});
+        TextView paletteTitle=text("BODY COLOUR",13,0xff7fe7ff,true);
+        LinearLayout palette=new LinearLayout(this);palette.setGravity(Gravity.CENTER);palette.setOrientation(LinearLayout.HORIZONTAL);
+        int[] paletteColors={0xff9be34d,0xff52d9ef,0xffa78bfa,0xffff9b4a,0xffff78b7,0xffffd45a,0xffffffff,0xff26324f};
+        String[] paletteNames={"LIME","CYAN","VIOLET","ORANGE","PINK","GOLD","WHITE","DARK"};
+        for(int i=0;i<paletteColors.length;i++){final int c=paletteColors[i];Button b=button("●",c);b.setTextColor(c);b.setTextSize(22);b.setBackground(panel(c,0xffd5eaff));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(42),1);bp.setMargins(dp(2),0,dp(2),0);palette.addView(b,bp);b.setOnClickListener(v->{selectedSkin=String.format(java.util.Locale.US,"#%06X",0xffffff&c);customGLView.setSnakeColor(c);});}
+        TextView foodTitle=text("JUICE INGREDIENTS  •  PICK ANY",13,0xffffd68b,true);
+        LinearLayout foods=new LinearLayout(this);foods.setOrientation(LinearLayout.HORIZONTAL);foods.setGravity(Gravity.CENTER);
+        String[] foodNames={"🍓 Berry","🥭 Mango","🍋 Lemon","🍇 Grape","🥝 Kiwi"};
+        int[] foodColors={0xffe94369,0xffffad32,0xffffe34d,0xff8154d9,0xff76c94c};
+        for(int i=0;i<foodNames.length;i++){final int index=i;Button b=button(foodNames[i],0xff294a70);b.setTextSize(10);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,dp(48),1);fp.setMargins(dp(2),0,dp(2),0);foods.addView(b,fp);b.setOnClickListener(v->{customMixMask|=(1<<index);customGLView.setIngredients(customMixMask);b.setAlpha(.55f);});}
+        Button blend=button("BLEND JUICE  ✦  MIX SELECTED FOODS",0xffb56b22);
+        Button apply=button("APPLY BODY COLOUR",0xff218d59);
+        TextView mixStatus=text("Pick ingredients and blend a new colour.",12,0xffd6e8fb,false);mixStatus.setGravity(Gravity.CENTER);
+        blend.setOnClickListener(v->{if(customMixMask==0){Toast.makeText(this,"Pehle kam se kam ek food choose karo",Toast.LENGTH_SHORT).show();return;}int[] cs=foodColors;int rr=0,gg=0,bb=0,n=0;for(int i=0;i<cs.length;i++)if((customMixMask&(1<<i))!=0){rr+=Color.red(cs[i]);gg+=Color.green(cs[i]);bb+=Color.blue(cs[i]);n++;}int mixed=Color.rgb(rr/n,gg/n,bb/n);selectedSkin=String.format(java.util.Locale.US,"#%06X",0xffffff&mixed);customGLView.setSnakeColor(mixed);mixStatus.setText("JUICE MIXED!  "+selectedSkin+"  •  Ready to apply");customMixMask=0;customGLView.setIngredients(0);});
+        apply.setOnClickListener(v->{saveData.edit().putString("skin",selectedSkin).apply();Toast.makeText(this,"Snake body colour saved!",Toast.LENGTH_SHORT).show();if(customGLView!=null){customGLView.onPause();customGLView=null;}showMenu();});
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);
+        panel.addView(heading);panel.addView(help);addGap(panel,dp(8));panel.addView(paletteTitle);panel.addView(palette,new LinearLayout.LayoutParams(-1,dp(46)));addGap(panel,dp(8));panel.addView(foodTitle);panel.addView(foods,new LinearLayout.LayoutParams(-1,dp(52)));addGap(panel,dp(8));panel.addView(blend,new LinearLayout.LayoutParams(-1,dp(48)));panel.addView(mixStatus);addGap(panel,dp(6));panel.addView(apply,new LinearLayout.LayoutParams(-1,dp(48)));panel.addView(back,new LinearLayout.LayoutParams(-1,dp(44)));
+        scroll.addView(panel);FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-1,-1);sp.topMargin=dp(270);room.addView(scroll,sp);setContentView(room);
+    }
+
+    private static class CustomizerGLView extends GLSurfaceView implements GLSurfaceView.Renderer {
+        private final float[] projection=new float[16],view=new float[16],vp=new float[16],model=new float[16],mvp=new float[16];
+        private FloatBuffer sphere,cube,cylinder;private int program,posLoc,mvpLoc,modelLoc,colorLoc;private volatile int snakeColor;private volatile int ingredients;
+        CustomizerGLView(android.content.Context c,int color){super(c);snakeColor=color;setEGLContextClientVersion(2);setRenderer(this);setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);}
+        void setSnakeColor(int c){snakeColor=c;}
+        void setIngredients(int m){ingredients=m;}
+        private FloatBuffer buffer(float[] a){FloatBuffer b=ByteBuffer.allocateDirect(a.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();b.put(a).position(0);return b;}
+        private float[] sphereData(){ArrayList<Float> out=new ArrayList<>();int lat=16,lon=24;for(int y=0;y<lat;y++){float a0=(float)Math.PI*y/lat,a1=(float)Math.PI*(y+1)/lat;for(int x=0;x<lon;x++){float b0=(float)(2*Math.PI*x/lon),b1=(float)(2*Math.PI*(x+1)/lon);float[][] q={{(float)Math.sin(a0)*(float)Math.cos(b0),(float)Math.cos(a0),(float)Math.sin(a0)*(float)Math.sin(b0)},{(float)Math.sin(a1)*(float)Math.cos(b0),(float)Math.cos(a1),(float)Math.sin(a1)*(float)Math.sin(b0)},{(float)Math.sin(a1)*(float)Math.cos(b1),(float)Math.cos(a1),(float)Math.sin(a1)*(float)Math.sin(b1)},{(float)Math.sin(a0)*(float)Math.cos(b1),(float)Math.cos(a0),(float)Math.sin(a0)*(float)Math.sin(b1)}};int[] ix={0,1,2,0,2,3};for(int k:ix){for(int z=0;z<3;z++)out.add(q[k][z]);for(int z=0;z<3;z++)out.add(q[k][z]);}}}float[] r=new float[out.size()];for(int i=0;i<r.length;i++)r[i]=out.get(i);return r;}
+        private float[] cubeData(){float[] p={-1,-1,1,0,0,1,1,-1,1,0,0,1,1,1,1,0,0,1,-1,-1,1,0,0,1,1,1,1,0,0,1,-1,1,1,0,0,1,-1,-1,-1,0,0,-1,-1,1,-1,0,0,-1,1,1,-1,0,0,-1,-1,-1,-1,0,0,-1,1,1,-1,0,0,-1,1,-1,-1,0,0,-1};return p;}
+        @Override public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 gl,javax.microedition.khronos.egl.EGLConfig cfg){GLES20.glClearColor(.025f,.06f,.14f,1);String vs="attribute vec3 aPos;attribute vec3 aNormal;uniform mat4 uMVP;uniform mat4 uModel;varying float vLight;void main(){vec3 n=normalize(mat3(uModel)*aNormal);vLight=.35+.65*max(dot(n,normalize(vec3(-.4,.8,1.0))),0.0);gl_Position=uMVP*vec4(aPos,1.0);}";String fs="precision mediump float;uniform vec4 uColor;varying float vLight;void main(){gl_FragColor=vec4(uColor.rgb*vLight,uColor.a);}";int v=shader(GLES20.GL_VERTEX_SHADER,vs),f=shader(GLES20.GL_FRAGMENT_SHADER,fs);program=GLES20.glCreateProgram();GLES20.glAttachShader(program,v);GLES20.glAttachShader(program,f);GLES20.glBindAttribLocation(program,0,"aPos");GLES20.glBindAttribLocation(program,1,"aNormal");GLES20.glLinkProgram(program);posLoc=0;mvpLoc=GLES20.glGetUniformLocation(program,"uMVP");modelLoc=GLES20.glGetUniformLocation(program,"uModel");colorLoc=GLES20.glGetUniformLocation(program,"uColor");sphere=buffer(sphereData());cube=buffer(cubeData());cylinder=buffer(cylinderData());GLES20.glEnable(GLES20.GL_DEPTH_TEST);}
+        private int shader(int type,String src){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,src);GLES20.glCompileShader(s);return s;}
+        private float[] cylinderData(){ArrayList<Float> a=new ArrayList<>();for(int i=0;i<32;i++){double p=2*Math.PI*i/32,q=2*Math.PI*(i+1)/32;float[][] v={{(float)Math.cos(p),-1,(float)Math.sin(p)},{(float)Math.cos(q),-1,(float)Math.sin(q)},{(float)Math.cos(q),1,(float)Math.sin(q)},{(float)Math.cos(p),-1,(float)Math.sin(p)},{(float)Math.cos(q),1,(float)Math.sin(q)},{(float)Math.cos(p),1,(float)Math.sin(p)}};for(float[] x:v){a.add(x[0]);a.add(x[1]);a.add(x[2]);a.add(x[0]);a.add(0f);a.add(x[2]);}}float[] r=new float[a.size()];for(int i=0;i<r.length;i++)r[i]=a.get(i);return r;}
+        @Override public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 gl,int w,int h){GLES20.glViewport(0,0,w,h);Matrix.perspectiveM(projection,0,42,(float)w/Math.max(1,h),.1f,100);Matrix.setLookAtM(view,0,0,3.6f,9.5f,0,1.0f,0,0,1,0);}
+        private void object(FloatBuffer mesh,int count,float x,float y,float z,float sx,float sy,float sz,int color){Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.scaleM(model,0,sx,sy,sz);Matrix.multiplyMM(mvp,0,view,0,model,0);float[] temp=new float[16];Matrix.multiplyMM(temp,0,projection,0,mvp,0);GLES20.glUniformMatrix4fv(mvpLoc,1,false,temp,0);GLES20.glUniformMatrix4fv(modelLoc,1,false,model,0);GLES20.glUniform4f(colorLoc,Color.red(color)/255f,Color.green(color)/255f,Color.blue(color)/255f,Color.alpha(color)/255f);GLES20.glEnableVertexAttribArray(0);GLES20.glEnableVertexAttribArray(1);mesh.position(0);GLES20.glVertexAttribPointer(0,3,GLES20.GL_FLOAT,false,24,mesh);mesh.position(3);GLES20.glVertexAttribPointer(1,3,GLES20.GL_FLOAT,false,24,mesh);GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,count);}
+        @Override public void onDrawFrame(javax.microedition.khronos.opengles.GL10 gl){GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);GLES20.glUseProgram(program);int white=Color.WHITE;
+            object(cube,36,0,-.12f,0,4.7f,.12f,2.1f,0xff203e5e);
+            // Original 3D companion pet, built from shaded spheres.
+            object(sphere,16*24*6,-2.0f,1.0f,0,.62f,.78f,.5f,0xff56c8a5);
+            object(sphere,16*24*6,-2.0f,2.0f,0,.72f,.72f,.62f,0xff65e0bd);
+            object(sphere,16*24*6,-2.28f,2.12f,.53f,.12f,.16f,.08f,white);object(sphere,16*24*6,-1.72f,2.12f,.53f,.12f,.16f,.08f,white);
+            object(sphere,16*24*6,-2.28f,2.12f,.60f,.055f,.09f,.035f,0xff16263d);object(sphere,16*24*6,-1.72f,2.12f,.60f,.055f,.09f,.035f,0xff16263d);
+            object(sphere,16*24*6,-2.0f,1.78f,.58f,.18f,.07f,.05f,0xff164b4b);
+            // Custom snake preview beside the pet.
+            int sc=snakeColor;for(int i=0;i<9;i++){double a=i*Math.PI/4.5;object(sphere,16*24*6,-.15f+(float)Math.cos(a)*.72f,.72f+(float)Math.sin(a)*.24f,.2f,.23f,.23f,.23f,sc);}object(sphere,16*24*6,.57f,.9f,.2f,.28f,.27f,.25f,sc);
+            // 3D blender body, glass jar, lid and juice.
+            object(cube,36,1.75f,.25f,0,.62f,.34f,.48f,0xff42627d);
+            object(cylinder,32*6,1.75f,1.15f,0,.43f,.72f,.43f,0xff9bd5e8);
+            object(cylinder,32*6,1.75f,1.12f,.02f,.34f,.54f,.34f,ingredients==0?0xff7acbde:mixColor(ingredients));
+            object(cube,36,1.75f,1.93f,0,.47f,.10f,.47f,0xff253d59);
+            object(sphere,16*24*6,1.75f,2.13f,0,.12f,.14f,.12f,0xffe2f4ff);
+            int[] fc={0xffe94369,0xffffad32,0xffffe34d,0xff8154d9,0xff76c94c};for(int i=0;i<5;i++)if((ingredients&(1<<i))!=0)object(sphere,16*24*6,1.15f+i*.29f,.35f,.72f,.12f,.12f,.12f,fc[i]);
+        }
+        private int mixColor(int mask){int[] c={0xffe94369,0xffffad32,0xffffe34d,0xff8154d9,0xff76c94c};int r=0,g=0,b=0,n=0;for(int i=0;i<5;i++)if((mask&(1<<i))!=0){r+=Color.red(c[i]);g+=Color.green(c[i]);b+=Color.blue(c[i]);n++;}return n==0?0xff7acbde:Color.rgb(r/n,g/n,b/n);}
     }
 
     private void chooseGameMusic(){
