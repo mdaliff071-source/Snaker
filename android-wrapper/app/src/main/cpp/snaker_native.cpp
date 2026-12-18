@@ -77,12 +77,22 @@ static std::vector<float> ribbon(const std::vector<float>& pts,int off,int count
   float y=.5f*((2*point(i,1))+(-point(i-1,1)+point(i+1,1))*t+(2*point(i-1,1)-5*point(i,1)+4*point(i+1,1)-point(i+2,1))*t2+(-point(i-1,1)+3*point(i,1)-3*point(i+1,1)+point(i+2,1))*t3);
   float dx=point(i+1,0)-point(i,0),dy=point(i+1,1)-point(i,1),len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}
   float nx=-dy/len,ny=dx/len,u=(float)k/(samples-1);
-  float tail=std::max(0.0f,(u-.52f)/.48f);float taper=1.0f-.96f*tail*tail;
-  float rr=radius*taper;
+  float rr=radius; // Constant width: head end and tail end stay even.
   v.push_back(x+nx*rr);v.push_back(y+ny*rr);v.push_back(x-nx*rr);v.push_back(y-ny*rr);
   uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);
  }
  return v;
+}
+static void drawCatPaw(float x,float y,float tx,float ty,float size,float r,float g,float b){
+ float len=sqrtf(tx*tx+ty*ty);if(len<.0001f){tx=1;ty=0;len=1;}tx/=len;ty/=len;float nx=-ty,ny=tx;
+ auto pt=[&](float along,float across){return std::pair<float,float>{x+tx*along+nx*across,y+ty*along+ny*across};};
+ auto blob=[&](float along,float across,float rx,float ry){auto c=pt(along,across);draw(circle(c.first,c.second,(rx+ry)*.5f),GL_TRIANGLE_FAN,r,g,b);};
+ // Four toe beans and one broad heel pad, aligned to the snake's travel direction.
+ blob(size*.30f,-size*.48f,size*.23f,size*.23f);
+ blob(size*.43f,-size*.16f,size*.24f,size*.24f);
+ blob(size*.43f,size*.18f,size*.24f,size*.24f);
+ blob(size*.28f,size*.49f,size*.22f,size*.22f);
+ blob(-size*.22f,0,size*.37f,size*.31f);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeOnContextCreated(JNIEnv*,jclass){program=0;headTex=0;bodyTex=0;bgTex=0;colorLoc=-1;viewLoc=-1;useTexLoc=-1;timeLoc=-1;boostParticles.clear();eatParticles.clear();radarTargets.clear();initGL();}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetBoost(JNIEnv*,jobject,jboolean active){boostActive.store(active==JNI_TRUE);}
@@ -143,7 +153,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}float pulse=1.0f+0.08f*sinf(animationTime*5.2f+x*.013f+y*.009f);draw(circle(x,y,r*1.55f*pulse),GL_TRIANGLE_FAN,cr*.35f,cg*.35f,cb*.35f);drawSpaceFood(x,y,r*1.18f,cr,cg,cb,pulse);int mult=std::max(1,std::min(9,(int)f[i+7]));drawFoodDigit(x-3.5f,y-r-17.0f,mult,1.0f+mult*.08f);}
  if(radarEnabled.load()){std::vector<float> lines;{std::lock_guard<std::mutex> lock(dataMutex);for(size_t k=0;k+1<radarTargets.size();k+=2){lines.push_back(radarX);lines.push_back(radarY);lines.push_back(radarTargets[k]);lines.push_back(radarTargets[k+1]);}}draw(lines,GL_LINES,.15f,.85f,1.0f);}
  for(size_t i=0;i+7<p.size();i+=8){float r=p[i+2],g=p[i+3],b=p[i+4],ang=p[i+5];int off=(int)p[i+6],cnt=(int)p[i+7];float growth=(float)std::max(0,cnt-12),zoomComp=std::max(1.0f,hh/420.0f);
-  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;float bodyRadius=(7.2f+sqrtf(growth)*0.82f)*zoomComp;auto outline=ribbon(t,off,cnt,bodyRadius+2.2f,uv);draw(outline,GL_TRIANGLE_STRIP,.018f,.055f,.12f);uv.clear();auto body=ribbon(t,off,cnt,bodyRadius,uv);draw(body,GL_TRIANGLE_STRIP,r,g,b);std::vector<float> shine;shine.reserve(body.size()/2);for(size_t z=0;z+3<body.size();z+=4){shine.push_back(body[z]*.64f+body[z+2]*.36f);shine.push_back(body[z+1]*.64f+body[z+3]*.36f);}glLineWidth(3.0f);draw(shine,GL_LINE_STRIP,std::min(1.0f,r*1.35f+.20f),std::min(1.0f,g*1.35f+.20f),std::min(1.0f,b*1.35f+.20f));glLineWidth(1.0f);
+  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;float bodyRadius=(14.0f+sqrtf(growth)*0.95f)*zoomComp;auto outline=ribbon(t,off,cnt,bodyRadius+3.5f,uv);draw(outline,GL_TRIANGLE_STRIP,.018f,.055f,.12f);uv.clear();auto body=ribbon(t,off,cnt,bodyRadius,uv);draw(body,GL_TRIANGLE_STRIP,r,g,b);for(int paw=3;paw<cnt-2;paw+=9){int at=(off+paw)*2;float dx=t[at+2]-t[at-2],dy=t[at+3]-t[at-1];drawCatPaw(t[at],t[at+1],dx,dy,bodyRadius*.88f,.10f+r*.12f,.10f+g*.12f,.13f+b*.12f);}std::vector<float> shine;shine.reserve(body.size()/2);for(size_t z=0;z+3<body.size();z+=4){shine.push_back(body[z]*.64f+body[z+2]*.36f);shine.push_back(body[z+1]*.64f+body[z+3]*.36f);}glLineWidth(3.0f);draw(shine,GL_LINE_STRIP,std::min(1.0f,r*1.35f+.20f),std::min(1.0f,g*1.35f+.20f),std::min(1.0f,b*1.35f+.20f));glLineWidth(1.0f);
 
   }
   float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=(28.0f+sqrtf(growth)*2.0f)*zoomComp;draw(circle(x,y,rad*1.24f),GL_TRIANGLE_FAN,r*.22f,g*.22f,b*.22f);std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
