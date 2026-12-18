@@ -28,6 +28,7 @@ import java.util.*;
 public class NativeGameActivity extends Activity {
     static { System.loadLibrary("snaker_native"); }
     private GLSurfaceView surface;
+    private SnakerRenderer gameRenderer;
     private WebSocketClient socket;
     private final Handler handler = new Handler();
     private volatile float angle = 0f;
@@ -145,11 +146,22 @@ public class NativeGameActivity extends Activity {
         FrameLayout rootPicker=new FrameLayout(this);rootPicker.setBackgroundColor(0xff071329);
         LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);outer.setPadding(dp(14),dp(14),dp(14),dp(14));
         TextView title=text("SELECT SNAKE HEAD",22,Color.WHITE,true);title.setGravity(Gravity.CENTER);
-        TextView info=text("Choose a character style. Your choice is saved.",12,0xffa9c7e5,false);info.setGravity(Gravity.CENTER);
+        TextView info=text("Tap any PNG character. Your choice is saved.",12,0xffa9c7e5,false);info.setGravity(Gravity.CENTER);
         Button back=button("BACK TO MENU",0xff405a79);back.setOnClickListener(v->showMenu());
         GridLayout grid=new GridLayout(this);grid.setColumnCount(4);
-        String[] faces={"🐱","🐺","🐶","🐯","🐸","🐼","🦊","🐵","🐮","🐤","🐲","👻","🤡","🦉","🐙","🐷","🦄","👽","🦁","🐻","🐰","🐹","🐧","🦖","🐢","🦋","🐝","🦂","🦇","😈","🤖","👾","💀","🎃","🐍","🐳","🦈","🐬","🦜","🐨","🦝","🦓","🐴","🐔"};
-        for(int i=0;i<faces.length;i++){final int index=i;Button item=button(faces[i]+" / "+(i+1),0xff21466c);item.setTextSize(20);GridLayout.LayoutParams gp=new GridLayout.LayoutParams();gp.width=0;gp.height=dp(72);gp.columnSpec=GridLayout.spec(i%4,1f);gp.setMargins(dp(3),dp(3),dp(3),dp(3));grid.addView(item,gp);item.setOnClickListener(v->{selectedHead=index;saveData.edit().putInt("selected_head",index).apply();nativeSetHeadStyle(index);Toast.makeText(this,"Head "+(index+1)+" saved",Toast.LENGTH_SHORT).show();showMenu();});}
+        for(int i=0;i<44;i++){
+            final int index=i;
+            LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);
+            tile.setBackground(panel(i==selectedHead?0xff245a77:0xff142d49,i==selectedHead?0xff65e5ff:0xff355b7d));
+            ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            try(InputStream in=getAssets().open(String.format(java.util.Locale.US,"heads/head_%02d.png",i+1))){
+                Bitmap bmp=BitmapFactory.decodeStream(in);preview.setImageBitmap(bmp);
+            }catch(Exception ignored){}
+            tile.addView(preview,new LinearLayout.LayoutParams(dp(58),dp(58)));
+            TextView number=text("HEAD "+(i+1),10,Color.WHITE,true);number.setGravity(Gravity.CENTER);tile.addView(number);
+            GridLayout.LayoutParams gp=new GridLayout.LayoutParams();gp.width=0;gp.height=dp(86);gp.columnSpec=GridLayout.spec(i%4,1f);gp.setMargins(dp(3),dp(3),dp(3),dp(3));grid.addView(tile,gp);
+            tile.setOnClickListener(v->{selectedHead=index;saveData.edit().putInt("selected_head",index).apply();if(gameRenderer!=null&&surface!=null)surface.queueEvent(()->gameRenderer.setSelectedHead(index));Toast.makeText(this,"PNG Head "+(index+1)+" saved",Toast.LENGTH_SHORT).show();showMenu();});
+        }
         ScrollView scroll=new ScrollView(this);scroll.addView(grid);outer.addView(title);outer.addView(info);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));outer.addView(back,new LinearLayout.LayoutParams(-1,dp(48)));
         rootPicker.addView(outer,new FrameLayout.LayoutParams(-1,-1));setContentView(rootPicker);
     }
@@ -282,7 +294,7 @@ public class NativeGameActivity extends Activity {
         if(!useOnline){int[] botColors={Color.rgb(255,90,90),Color.rgb(90,190,255),Color.rgb(255,190,60),Color.rgb(190,110,255),Color.rgb(70,230,170)};for(int i=0;i<20;i++){float bx=2500+random.nextFloat()*28600,by=2500+random.nextFloat()*28600,ba=random.nextFloat()*6.28318f;offlineBots.add(new Bot(bx,by,ba,3.7f+random.nextFloat()*1.0f,botColors[i%botColors.length]));}}
         for(int i=0;i<24;i++)localCrates.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
         for(int i=0;i<12;i++)localMagnets.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
-        surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);surface.setRenderer(new SnakerRenderer(this));surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);gameRenderer=new SnakerRenderer(this);gameRenderer.setSelectedHead(selectedHead);surface.setRenderer(gameRenderer);surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(12),dp(12),0,0);gameLayer.addView(hud,hp);
