@@ -25,6 +25,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.util.*;
 import java.io.InputStream;
+import java.io.File;
 
 public class NativeGameActivity extends Activity {
     static { System.loadLibrary("snaker_native"); }
@@ -155,8 +156,9 @@ public class NativeGameActivity extends Activity {
             LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);tile.setGravity(Gravity.CENTER);
             tile.setBackground(panel(i==selectedHead?0xff245a77:0xff142d49,i==selectedHead?0xff65e5ff:0xff355b7d));
             ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            try(InputStream in=getAssets().open(String.format(java.util.Locale.US,"heads/head_%02d.png",i+1))){
-                Bitmap bmp=BitmapFactory.decodeStream(in);preview.setImageBitmap(bmp);
+            try{
+                File png=new File(new File(getFilesDir(),"heads"),String.format(java.util.Locale.US,"head_%02d.png",i+1));
+                Bitmap bmp=BitmapFactory.decodeFile(png.getAbsolutePath());preview.setImageBitmap(bmp);
             }catch(Exception ignored){}
             tile.addView(preview,new LinearLayout.LayoutParams(dp(58),dp(58)));
             TextView number=text("HEAD "+(i+1),10,Color.WHITE,true);number.setGravity(Gravity.CENTER);tile.addView(number);
@@ -301,7 +303,7 @@ public class NativeGameActivity extends Activity {
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(12),dp(12),0,0);gameLayer.addView(hud,hp);
         leaderboardView=text("LEADERBOARD\nLoading…",11,0xffe8f5ff,true);leaderboardView.setPadding(dp(10),dp(8),dp(10),dp(8));leaderboardView.setBackground(panel(0xdd102b49,0xff328bd0));FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(190),-2,Gravity.TOP|Gravity.LEFT);lp.setMargins(dp(12),dp(66),0,0);gameLayer.addView(leaderboardView,lp);
         status=text(useOnline?"Connecting…":"OFFLINE MODE",11,Color.WHITE,true);status.setPadding(dp(10),dp(7),dp(10),dp(7));status.setBackground(panel(0xdd102b49,0xff328bd0));
-        FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);sp.topMargin=dp(12);gameLayer.addView(status,sp);
+        FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);sp.setMargins(dp(12),dp(142),0,0);gameLayer.addView(status,sp);
         Button back=button("MENU",0xff334f70);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(82),dp(46),Gravity.TOP|Gravity.RIGHT);bp.setMargins(0,dp(10),dp(10),0);gameLayer.addView(back,bp);back.setOnClickListener(v->showMenu());
         miniMap=new MiniMap();FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(dp(126),dp(126),Gravity.TOP|Gravity.RIGHT);mp.setMargins(0,dp(64),dp(12),0);gameLayer.addView(miniMap,mp);
         radarButton=button("RADAR ON",0xff176b91);radarButton.setTextSize(10);FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(dp(88),dp(38),Gravity.TOP|Gravity.RIGHT);rp.setMargins(0,dp(196),dp(18),0);gameLayer.addView(radarButton,rp);radarButton.setOnClickListener(v->{radarEnabled=!radarEnabled;radarButton.setText(radarEnabled?"RADAR ON":"RADAR OFF");nativeSetRadar(radarEnabled,new float[0],localX,localY);});
