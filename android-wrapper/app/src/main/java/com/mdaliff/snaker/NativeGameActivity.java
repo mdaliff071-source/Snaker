@@ -26,6 +26,7 @@ import java.net.URLEncoder;
 import java.util.*;
 import java.io.InputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 
 public class NativeGameActivity extends Activity {
     static { System.loadLibrary("snaker_native"); }
@@ -82,6 +83,7 @@ public class NativeGameActivity extends Activity {
         selectedSkin=saveData.getString("skin","#9be34d");
         selectedHead=saveData.getInt("selected_head",0);
         selectedMode=saveData.getString("game_mode","CLASSIC");
+        ensureHeadPngs();
         getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);
         getWindow().setFlags(1024,1024);
         showMenu();
@@ -142,6 +144,30 @@ public class NativeGameActivity extends Activity {
         ScrollView menuScroll=new ScrollView(this);menuScroll.setFillViewport(true);menuScroll.addView(card);menuRoot.addView(menuScroll,cp);setContentView(menuRoot);
         offline.setOnClickListener(v->{selectMenuSkin();startGame(false);});
         onlineBtn.setOnClickListener(v->{selectMenuSkin();startGame(true);});
+    }
+
+    private void ensureHeadPngs(){
+        File dir=new File(getFilesDir(),"heads");if(!dir.exists())dir.mkdirs();
+        int[][] colors={{255,94,118},{63,205,255},{172,116,255},{255,169,65},{255,113,185},{255,214,83},{112,225,137},{92,133,255},{255,126,89},{79,220,199},{205,117,88}};
+        for(int i=0;i<44;i++){
+            File file=new File(dir,String.format(java.util.Locale.US,"head_%02d.png",i+1));
+            if(file.exists()&&file.length()>1000)continue;
+            Bitmap bmp=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bmp);
+            c.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);
+            int[] rgb=colors[i%colors.length];Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setShadowLayer(8,0,5,0x99000000);p.setColor(Color.rgb(rgb[0],rgb[1],rgb[2]));c.drawCircle(64,64,55,p);p.clearShadowLayer();
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);p.setColor(0xffe9f8ff);c.drawCircle(64,64,53,p);p.setStyle(Paint.Style.FILL);
+            p.setShader(new RadialGradient(45,36,75,new int[]{0x99ffffff,0x22ffffff,0x00000000},null,Shader.TileMode.CLAMP));c.drawCircle(64,64,49,p);p.setShader(null);
+            float eyeY=57+(i%4==1?7:0),sep=(i%4==2?18:23);
+            for(int e=-1;e<=1;e+=2){float ex=64+e*sep;p.setColor(0xfff8fdff);c.drawOval(ex-15,eyeY-19,ex+15,eyeY+20,p);p.setColor(0xff14243b);float px=ex+(i%3-1)*2;c.drawCircle(px,eyeY+2,9,p);p.setColor(Color.WHITE);c.drawCircle(px-3,eyeY-3,3.5f,p);}
+            p.setColor(0xff17304a);p.setStrokeWidth(4);p.setStyle(Paint.Style.STROKE);c.drawArc(49,74,79,96,15,150,false,p);p.setStyle(Paint.Style.FILL);
+            if(i%3==0){p.setColor(0xfffff1a6);c.drawCircle(64,15,9,p);c.drawCircle(51,20,5,p);c.drawCircle(77,20,5,p);}
+            else if(i%3==1){p.setColor(0xffe8f5ff);Path h=new Path();h.moveTo(28,29);h.lineTo(19,5);h.lineTo(45,24);h.close();c.drawPath(h,p);h.reset();h.moveTo(100,29);h.lineTo(109,5);h.lineTo(83,24);h.close();c.drawPath(h,p);}
+            else{p.setColor(0xff273b61);c.drawRoundRect(30,13,98,29,8,8,p);p.setColor(0xff74efff);c.drawRoundRect(35,16,61,25,5,5,p);c.drawRoundRect(67,16,93,25,5,5,p);}
+            p.setColor(0x55ffffff);c.drawCircle(37,40,7,p);
+            try(FileOutputStream out=new FileOutputStream(file)){bmp.compress(Bitmap.CompressFormat.PNG,100,out);}catch(Exception ignored){}
+            bmp.recycle();
+        }
     }
 
     private void showHeadPicker(){
