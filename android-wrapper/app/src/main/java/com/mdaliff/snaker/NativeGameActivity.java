@@ -47,6 +47,7 @@ public class NativeGameActivity extends Activity {
     private final HashMap<String,ArrayList<float[]>> onlineTrails = new HashMap<>();
     private float localX=16800, localY=16800;
     private int localScore=0, localLength=90;
+    private boolean offlineDead=false;
     private String selectedSkin="#9be34d";
     private SharedPreferences saveData;
     private int bestScore=0;
@@ -168,7 +169,7 @@ public class NativeGameActivity extends Activity {
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
         saveData.edit().putString("player_name",savedName).putString("skin",selectedSkin).apply();
-        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=12;angle=0;boost=false;playerId="";
+        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;offlineDead=false;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=12;angle=0;boost=false;playerId="";
         localX=16800;localY=16800;mapX=localX;mapY=localY;localTrail.clear();localFoods.clear();localCrates.clear();localMagnets.clear();offlineBots.clear();radarEnabled=true;synchronized(mapObjects){mapObjects.clear();}
         for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*5.5f,localY});
         for(int i=0;i<300;i++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,6+random.nextFloat()*5,0.95f,0.48f,0.18f,1+random.nextInt(9)});
@@ -230,7 +231,7 @@ public class NativeGameActivity extends Activity {
         try{
             JSONObject root=new JSONObject(raw);String type=root.optString("type");
             if("welcome".equals(type)){playerId=root.optString("id");return;}
-            if("gameover".equals(type)){runOnUiThread(()->status.setText("GAME OVER • MENU"));return;}
+            if("gameover".equals(type)){JSONArray drops=root.optJSONArray("drops");ArrayList<Float> df=new ArrayList<>();float dx=(float)root.optDouble("x",localX),dy=(float)root.optDouble("y",localY);if(drops!=null)for(int i=0;i<drops.length();i++){JSONObject d=drops.optJSONObject(i);if(d==null)continue;float x=(float)d.optDouble("x"),y=(float)d.optDouble("y"),r=(float)d.optDouble("r",10);int rgb;try{rgb=Color.parseColor(d.optString("color","#ffb52e"));}catch(Exception ex){rgb=Color.YELLOW;}df.add(x);df.add(y);df.add(r);df.add(Color.red(rgb)/255f);df.add(Color.green(rgb)/255f);df.add(Color.blue(rgb)/255f);df.add(0f);df.add((float)Math.max(1,d.optInt("value",d.optInt("multiplier",1))));}localX=dx;localY=dy;nativeSetWorld(new float[0],new float[0],array(df),dx,dy,850,0);runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));return;}
             if(!"state".equals(type))return;
             JSONArray all=root.optJSONArray("players");if(all==null)all=root.optJSONArray("visiblePlayers");if(all==null)return;ArrayList<ScoreEntry> leaderboardEntries=new ArrayList<>();
             JSONArray foodsJson=root.optJSONArray("foods"),magnetsJson=root.optJSONArray("magnetDrops"),cratesJson=root.optJSONArray("crates");ArrayList<Float> p=new ArrayList<>(),t=new ArrayList<>(),f=new ArrayList<>(),radar=new ArrayList<>();ArrayList<float[]> mini=new ArrayList<>();float cx=16800,cy=16800,cameraHeight=850;
@@ -250,13 +251,15 @@ public class NativeGameActivity extends Activity {
     }
     private float[] array(ArrayList<Float> a){float[] r=new float[a.size()];for(int i=0;i<r.length;i++)r[i]=a.get(i);return r;}
     private void offlineTick(){
+        if(offlineDead)return;
         float speed=boost?8.5f:4.4f;localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
         localX=Math.max(80,Math.min(33520,localX));localY=Math.max(80,Math.min(33520,localY));mapX=localX;mapY=localY;if(miniMap!=null)miniMap.invalidate();
         localTrail.add(0,new float[]{localX,localY});localLength=Math.min(360,12+localScore/2);while(localTrail.size()>localLength)localTrail.remove(localTrail.size()-1);
         for(int i=localFoods.size()-1;i>=0;i--){float[] food=localFoods.get(i);if(Math.hypot(localX-food[0],localY-food[1])<27+food[2]*.35f){localFoods.remove(i);int value=(int)(10*food[6]);localScore+=value;nativeFoodEaten(food[0],food[1],value);spawnFood();}}
         for(int bi=offlineBots.size()-1;bi>=0;bi--){Bot bot=offlineBots.get(bi);tickBot(bot);if(botTouchesPlayerTrail(bot)){spawnDonutDrop(bot.x,bot.y,bot.length,bot.score);offlineBots.remove(bi);offlineBots.add(new Bot(2500+random.nextFloat()*28600,2500+random.nextFloat()*28600,random.nextFloat()*6.28318f,3.7f+random.nextFloat(),bot.color));}}
-        ArrayList<Float> tr=new ArrayList<>(),pl=new ArrayList<>(),targets=new ArrayList<>();for(float[] pt:localTrail){tr.add(pt[0]);tr.add(pt[1]);}
-        int skin=Color.parseColor(selectedSkin);pl.add(localX);pl.add(localY);pl.add(Color.red(skin)/255f);pl.add(Color.green(skin)/255f);pl.add(Color.blue(skin)/255f);pl.add(angle);pl.add(0f);pl.add((float)localTrail.size());
+        for(Bot bot:offlineBots){if(playerTouchesBotTrail(bot)){offlineDead=true;spawnDonutDrop(localX,localY,localLength,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));break;}}
+        ArrayList<Float> tr=new ArrayList<>(),pl=new ArrayList<>(),targets=new ArrayList<>();if(!offlineDead)for(float[] pt:localTrail){tr.add(pt[0]);tr.add(pt[1]);}
+        if(!offlineDead){int skin=Color.parseColor(selectedSkin);pl.add(localX);pl.add(localY);pl.add(Color.red(skin)/255f);pl.add(Color.green(skin)/255f);pl.add(Color.blue(skin)/255f);pl.add(angle);pl.add(0f);pl.add((float)localTrail.size());}
         for(Bot bot:offlineBots){int off=tr.size()/2;for(float[] pt:bot.trail){tr.add(pt[0]);tr.add(pt[1]);}pl.add(bot.x);pl.add(bot.y);pl.add(Color.red(bot.color)/255f);pl.add(Color.green(bot.color)/255f);pl.add(Color.blue(bot.color)/255f);pl.add(bot.angle);pl.add((float)off);pl.add((float)bot.trail.size());targets.add(bot.x);targets.add(bot.y);}
         float[] players=array(pl);nativeSetRadar(radarEnabled,array(targets),localX,localY);
         ArrayList<Float> f=new ArrayList<>();ArrayList<float[]> mini=new ArrayList<>();for(Bot bot:offlineBots)mini.add(new float[]{bot.x,bot.y,3});for(float[] food:localFoods){f.add(food[0]);f.add(food[1]);f.add(food[2]);f.add(food[3]);f.add(food[4]);f.add(food[5]);f.add(0f);f.add(food[6]);mini.add(new float[]{food[0],food[1],0});}for(float[] box:localCrates){f.add(box[0]);f.add(box[1]);f.add(22f);f.add(.72f);f.add(.43f);f.add(.19f);f.add(1f);f.add(0f);mini.add(new float[]{box[0],box[1],1});}for(float[] magnet:localMagnets){f.add(magnet[0]);f.add(magnet[1]);f.add(18f);f.add(.22f);f.add(.82f);f.add(1f);f.add(2f);f.add(0f);mini.add(new float[]{magnet[0],magnet[1],2});}synchronized(mapObjects){mapObjects.clear();mapObjects.addAll(mini);}nativeSetWorld(players,array(tr),array(f),localX,localY,850+Math.min(1100f,Math.max(0,localLength-12)*5.0f),0);
@@ -267,6 +270,7 @@ public class NativeGameActivity extends Activity {
     private void spawnFood(){for(int n=0;n<2&&localFoods.size()<500;n++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,7+random.nextFloat()*5,0.95f,0.48f,0.18f,1+random.nextInt(9)});}
     private void spawnDonutDrop(float x,float y,int length,int score){int count=Math.min(24,4+length/12),base=Math.min(9,2+score/25);for(int i=0;i<count&&localFoods.size()<500;i++){float a=random.nextFloat()*6.28318f,d=18+random.nextFloat()*85,m=base+random.nextInt(Math.max(1,10-base));localFoods.add(new float[]{Math.max(100,Math.min(33500,x+(float)Math.cos(a)*d)),Math.max(100,Math.min(33500,y+(float)Math.sin(a)*d)),10+m*1.7f,1f,.62f,.18f,m});}}
     private boolean botTouchesPlayerTrail(Bot b){for(int i=3;i<localTrail.size();i+=2){float[] p=localTrail.get(i);if(Math.hypot(b.x-p[0],b.y-p[1])<24)return true;}return false;}
+    private boolean playerTouchesBotTrail(Bot b){for(int i=2;i<b.trail.size();i+=2){float[] p=b.trail.get(i);if(Math.hypot(localX-p[0],localY-p[1])<25)return true;}return false;}
     private void tickBot(Bot b){
         float best=Float.MAX_VALUE,tx=b.x+(float)Math.cos(b.angle)*500,ty=b.y+(float)Math.sin(b.angle)*500;
         for(float[] food:localFoods){float dx=food[0]-b.x,dy=food[1]-b.y,d=dx*dx+dy*dy;if(d<best){best=d;tx=food[0];ty=food[1];}}
