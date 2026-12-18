@@ -68,8 +68,20 @@ static void drawSpaceFood(float x,float y,float r,float cr,float cg,float cb,flo
  draw(circle(x-r*.13f,y+r*.02f,r*.10f),GL_TRIANGLE_FAN,1.0f,.88f,.58f);
 }
 static std::vector<float> ribbon(const std::vector<float>& pts,int off,int count,float radius,std::vector<float>& uv){
- std::vector<float> v;if(count<2)return v;v.reserve((size_t)count*4);uv.reserve((size_t)count*4);
- for(int i=0;i<count;i++){int a=std::max(0,i-1),b=std::min(count-1,i+1);float dx=pts[(off+b)*2]-pts[(off+a)*2],dy=pts[(off+b)*2+1]-pts[(off+a)*2+1],len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}float nx=-dy/len,ny=dx/len,x=pts[(off+i)*2],y=pts[(off+i)*2+1];float u=(float)i/(count-1);float taper=(i>count-8)?(0.28f+0.72f*(float)(count-1-i)/7.0f):1.0f;float rr=radius*taper;v.push_back(x+nx*rr);v.push_back(y+ny*rr);v.push_back(x-nx*rr);v.push_back(y-ny*rr);uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);}
+ std::vector<float> v;if(count<2)return v;
+ const int steps=4;int samples=(count-1)*steps+1;v.reserve((size_t)samples*4);uv.reserve((size_t)samples*4);
+ auto point=[&](int idx,int axis){idx=std::max(0,std::min(count-1,idx));return pts[(off+idx)*2+axis];};
+ for(int k=0;k<samples;k++){
+  float pos=(float)k/steps;int i=std::min(count-2,(int)pos);float t=pos-i,t2=t*t,t3=t2*t;
+  float x=.5f*((2*point(i,0))+(-point(i-1,0)+point(i+1,0))*t+(2*point(i-1,0)-5*point(i,0)+4*point(i+1,0)-point(i+2,0))*t2+(-point(i-1,0)+3*point(i,0)-3*point(i+1,0)+point(i+2,0))*t3);
+  float y=.5f*((2*point(i,1))+(-point(i-1,1)+point(i+1,1))*t+(2*point(i-1,1)-5*point(i,1)+4*point(i+1,1)-point(i+2,1))*t2+(-point(i-1,1)+3*point(i,1)-3*point(i+1,1)+point(i+2,1))*t3);
+  float dx=point(i+1,0)-point(i,0),dy=point(i+1,1)-point(i,1),len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}
+  float nx=-dy/len,ny=dx/len,u=(float)k/(samples-1);
+  float tail=std::max(0.0f,(u-.84f)/.16f);float taper=1.0f-.82f*tail*tail;
+  float rr=radius*taper;
+  v.push_back(x+nx*rr);v.push_back(y+ny*rr);v.push_back(x-nx*rr);v.push_back(y-ny*rr);
+  uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);
+ }
  return v;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeOnContextCreated(JNIEnv*,jclass){program=0;headTex=0;bodyTex=0;bgTex=0;colorLoc=-1;viewLoc=-1;useTexLoc=-1;timeLoc=-1;boostParticles.clear();eatParticles.clear();radarTargets.clear();initGL();}
@@ -131,7 +143,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}float pulse=1.0f+0.08f*sinf(animationTime*5.2f+x*.013f+y*.009f);draw(circle(x,y,r*1.55f*pulse),GL_TRIANGLE_FAN,cr*.35f,cg*.35f,cb*.35f);drawSpaceFood(x,y,r*1.18f,cr,cg,cb,pulse);int mult=std::max(1,std::min(9,(int)f[i+7]));drawFoodDigit(x-3.5f,y-r-17.0f,mult,1.0f+mult*.08f);}
  if(radarEnabled.load()){std::vector<float> lines;{std::lock_guard<std::mutex> lock(dataMutex);for(size_t k=0;k+1<radarTargets.size();k+=2){lines.push_back(radarX);lines.push_back(radarY);lines.push_back(radarTargets[k]);lines.push_back(radarTargets[k+1]);}}draw(lines,GL_LINES,.15f,.85f,1.0f);}
  for(size_t i=0;i+7<p.size();i+=8){float r=p[i+2],g=p[i+3],b=p[i+4],ang=p[i+5];int off=(int)p[i+6],cnt=(int)p[i+7];float growth=(float)std::max(0,cnt-12),zoomComp=std::max(1.0f,hh/420.0f);
-  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;float bodyRadius=(18.0f+sqrtf(growth)*1.8f)*zoomComp;auto body=ribbon(t,off,cnt,bodyRadius,uv);draw(body,GL_TRIANGLE_STRIP,r,g,b);if(bodyTex)drawTextured(body,uv,GL_TRIANGLE_STRIP,bodyTex,1.0f,1.0f,1.0f);
+  if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;float bodyRadius=(18.0f+sqrtf(growth)*1.8f)*zoomComp;auto outline=ribbon(t,off,cnt,bodyRadius+4.5f,uv);draw(outline,GL_TRIANGLE_STRIP,.018f,.055f,.12f);uv.clear();auto body=ribbon(t,off,cnt,bodyRadius,uv);draw(body,GL_TRIANGLE_STRIP,r,g,b);
 
   }
   float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=(28.0f+sqrtf(growth)*2.0f)*zoomComp;std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
