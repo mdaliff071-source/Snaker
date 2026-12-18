@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.opengl.GLSurfaceView;
 import android.util.Base64;
 import java.io.InputStream;
+import java.io.File;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
@@ -19,7 +20,7 @@ public class SnakerRenderer implements GLSurfaceView.Renderer {
     public void setSelectedHead(int index){selectedHead=Math.max(0,Math.min(43,index));if(glReady)loadSelectedHead();}
     private void loadSelectedHead(){
         Bitmap bmp=null;
-        try(InputStream in=context.getAssets().open(String.format(java.util.Locale.US,"heads/head_%02d.png",selectedHead+1))){bmp=BitmapFactory.decodeStream(in);}catch(Exception ignored){}
+        try{File png=new File(new File(context.getFilesDir(),"heads"),String.format(java.util.Locale.US,"head_%02d.png",selectedHead+1));bmp=BitmapFactory.decodeFile(png.getAbsolutePath());}catch(Exception ignored){}
         if(bmp==null)bmp=bitmapBase64("head.png.b64");
         if(bmp!=null){int w=bmp.getWidth(),h=bmp.getHeight();int[] px=new int[w*h];bmp.getPixels(px,0,w,0,0,w,h);nativeSetHeadTexture(px,w,h);bmp.recycle();}
     }
