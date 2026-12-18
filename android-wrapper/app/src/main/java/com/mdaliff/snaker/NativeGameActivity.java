@@ -106,7 +106,7 @@ public class NativeGameActivity extends Activity {
         TextView subtitle=text("MULTIPLAYER ARENA",11,0xff77dfff,true);subtitle.setGravity(Gravity.CENTER);
         TextView tagline=text("Eat food • Grow longer • Boost fast",14,0xffc9def4,false);tagline.setGravity(Gravity.CENTER);
         nameInput=new EditText(this);nameInput.setSingleLine(true);nameInput.setText(saveData.getString("player_name",""));nameInput.setHint("Enter player name");nameInput.setTextColor(Color.WHITE);nameInput.setHintTextColor(0xff9ab2ca);nameInput.setTextSize(16);nameInput.setPadding(dp(12),0,dp(12),0);nameInput.setBackground(panel(0xff0b1c33,0xff42658a));
-        skinPicker=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,skinNames);skinPicker.setAdapter(adapter);int savedSkin=0;for(int i=0;i<skins.length;i++)if(skins[i].equals(selectedSkin))savedSkin=i;skinPicker.setSelection(savedSkin);
+        skinPicker=new Spinner(this);ArrayList<String> menuSkinNames=new ArrayList<>(Arrays.asList(skinNames));menuSkinNames.add("Custom ("+selectedSkin+")");ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,menuSkinNames);skinPicker.setAdapter(adapter);int savedSkin=skins.length;for(int i=0;i<skins.length;i++)if(skins[i].equals(selectedSkin))savedSkin=i;skinPicker.setSelection(savedSkin);
         Button offline=button("PLAY OFFLINE",0xff1489bf);
         Button onlineBtn=button("PLAY ONLINE",0xff248b43);
         Button musicBtn=button("CHOOSE YOUR MP3 MUSIC",0xff7652b8);musicBtn.setOnClickListener(v->chooseGameMusic());
@@ -123,8 +123,8 @@ public class NativeGameActivity extends Activity {
         addGap(card,dp(10));card.addView(note);addGap(card,dp(8));card.addView(status);
         FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(410)),-2,Gravity.CENTER);
         menuRoot.addView(card,cp);setContentView(menuRoot);
-        offline.setOnClickListener(v->{selectedSkin=skins[Math.max(0,skinPicker.getSelectedItemPosition())];startGame(false);});
-        onlineBtn.setOnClickListener(v->{selectedSkin=skins[Math.max(0,skinPicker.getSelectedItemPosition())];startGame(true);});
+        offline.setOnClickListener(v->{selectMenuSkin();startGame(false);});
+        onlineBtn.setOnClickListener(v->{selectMenuSkin();startGame(true);});
     }
 
     private void showCustomizer(){
@@ -166,7 +166,7 @@ public class NativeGameActivity extends Activity {
         void setIngredients(int m){ingredients=m;}
         private FloatBuffer buffer(float[] a){FloatBuffer b=ByteBuffer.allocateDirect(a.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();b.put(a).position(0);return b;}
         private float[] sphereData(){ArrayList<Float> out=new ArrayList<>();int lat=16,lon=24;for(int y=0;y<lat;y++){float a0=(float)Math.PI*y/lat,a1=(float)Math.PI*(y+1)/lat;for(int x=0;x<lon;x++){float b0=(float)(2*Math.PI*x/lon),b1=(float)(2*Math.PI*(x+1)/lon);float[][] q={{(float)Math.sin(a0)*(float)Math.cos(b0),(float)Math.cos(a0),(float)Math.sin(a0)*(float)Math.sin(b0)},{(float)Math.sin(a1)*(float)Math.cos(b0),(float)Math.cos(a1),(float)Math.sin(a1)*(float)Math.sin(b0)},{(float)Math.sin(a1)*(float)Math.cos(b1),(float)Math.cos(a1),(float)Math.sin(a1)*(float)Math.sin(b1)},{(float)Math.sin(a0)*(float)Math.cos(b1),(float)Math.cos(a0),(float)Math.sin(a0)*(float)Math.sin(b1)}};int[] ix={0,1,2,0,2,3};for(int k:ix){for(int z=0;z<3;z++)out.add(q[k][z]);for(int z=0;z<3;z++)out.add(q[k][z]);}}}float[] r=new float[out.size()];for(int i=0;i<r.length;i++)r[i]=out.get(i);return r;}
-        private float[] cubeData(){float[] p={-1,-1,1,0,0,1,1,-1,1,0,0,1,1,1,1,0,0,1,-1,-1,1,0,0,1,1,1,1,0,0,1,-1,1,1,0,0,1,-1,-1,-1,0,0,-1,-1,1,-1,0,0,-1,1,1,-1,0,0,-1,-1,-1,-1,0,0,-1,1,1,-1,0,0,-1,1,-1,-1,0,0,-1};return p;}
+        private float[] cubeData(){ArrayList<Float> a=new ArrayList<>();float[][] faces={{0,0,1,-1,-1,1,1,-1,1,1,1,1,-1,1,1},{0,0,-1,1,-1,-1,-1,-1,-1,-1,1,-1,1,1,-1},{1,0,0,1,-1,1,1,-1,-1,1,1,-1,1,1,1},{-1,0,0,-1,-1,-1,-1,-1,1,-1,1,1,-1,1,-1},{0,1,0,-1,1,1,1,1,1,1,1,-1,-1,1,-1},{0,-1,0,-1,-1,-1,1,-1,-1,1,-1,1,-1,-1,1}};int[] ix={0,1,2,0,2,3};for(float[] f:faces){float[][] q={{f[3],f[4],f[5]},{f[6],f[7],f[8]},{f[9],f[10],f[11]},{f[12],f[13],f[14]}};for(int k:ix){for(int z=0;z<3;z++)a.add(q[k][z]);a.add(f[0]);a.add(f[1]);a.add(f[2]);}}float[] r=new float[a.size()];for(int i=0;i<r.length;i++)r[i]=a.get(i);return r;}
         @Override public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 gl,javax.microedition.khronos.egl.EGLConfig cfg){GLES20.glClearColor(.025f,.06f,.14f,1);String vs="attribute vec3 aPos;attribute vec3 aNormal;uniform mat4 uMVP;uniform mat4 uModel;varying float vLight;void main(){vec3 n=normalize(mat3(uModel)*aNormal);vLight=.35+.65*max(dot(n,normalize(vec3(-.4,.8,1.0))),0.0);gl_Position=uMVP*vec4(aPos,1.0);}";String fs="precision mediump float;uniform vec4 uColor;varying float vLight;void main(){gl_FragColor=vec4(uColor.rgb*vLight,uColor.a);}";int v=shader(GLES20.GL_VERTEX_SHADER,vs),f=shader(GLES20.GL_FRAGMENT_SHADER,fs);program=GLES20.glCreateProgram();GLES20.glAttachShader(program,v);GLES20.glAttachShader(program,f);GLES20.glBindAttribLocation(program,0,"aPos");GLES20.glBindAttribLocation(program,1,"aNormal");GLES20.glLinkProgram(program);posLoc=0;mvpLoc=GLES20.glGetUniformLocation(program,"uMVP");modelLoc=GLES20.glGetUniformLocation(program,"uModel");colorLoc=GLES20.glGetUniformLocation(program,"uColor");sphere=buffer(sphereData());cube=buffer(cubeData());cylinder=buffer(cylinderData());GLES20.glEnable(GLES20.GL_DEPTH_TEST);}
         private int shader(int type,String src){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,src);GLES20.glCompileShader(s);return s;}
         private float[] cylinderData(){ArrayList<Float> a=new ArrayList<>();for(int i=0;i<32;i++){double p=2*Math.PI*i/32,q=2*Math.PI*(i+1)/32;float[][] v={{(float)Math.cos(p),-1,(float)Math.sin(p)},{(float)Math.cos(q),-1,(float)Math.sin(q)},{(float)Math.cos(q),1,(float)Math.sin(q)},{(float)Math.cos(p),-1,(float)Math.sin(p)},{(float)Math.cos(q),1,(float)Math.sin(q)},{(float)Math.cos(p),1,(float)Math.sin(p)}};for(float[] x:v){a.add(x[0]);a.add(x[1]);a.add(x[2]);a.add(x[0]);a.add(0f);a.add(x[2]);}}float[] r=new float[a.size()];for(int i=0;i<r.length;i++)r[i]=a.get(i);return r;}
@@ -192,6 +192,8 @@ public class NativeGameActivity extends Activity {
         }
         private int mixColor(int mask){int[] c={0xffe94369,0xffffad32,0xffffe34d,0xff8154d9,0xff76c94c};int r=0,g=0,b=0,n=0;for(int i=0;i<5;i++)if((mask&(1<<i))!=0){r+=Color.red(c[i]);g+=Color.green(c[i]);b+=Color.blue(c[i]);n++;}return n==0?0xff7acbde:Color.rgb(r/n,g/n,b/n);}
     }
+
+    private void selectMenuSkin(){int p=skinPicker==null?-1:skinPicker.getSelectedItemPosition();if(p>=0&&p<skins.length)selectedSkin=skins[p];}
 
     private void chooseGameMusic(){
         try{
