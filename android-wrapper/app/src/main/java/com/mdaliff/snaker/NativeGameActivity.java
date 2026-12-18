@@ -28,7 +28,7 @@ public class NativeGameActivity extends Activity {
     private volatile float angle = 0f;
     private volatile boolean boost = false;
     private volatile String playerId = "";
-    private TextView status, scoreView;
+    private TextView status, scoreView, leaderboardView;
     private MiniMap miniMap;
     private volatile float mapX=16800f,mapY=16800f;
     private FrameLayout root, gameLayer;
@@ -156,7 +156,14 @@ public class NativeGameActivity extends Activity {
 
     private void addGap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
 
-    private static class Bot { float x,y,angle,speed; int score,length; final int color; final ArrayList<float[]> trail=new ArrayList<>(); Bot(float x,float y,float a,float s,int c){this.x=x;this.y=y;angle=a;speed=s;color=c;length=18;for(int i=0;i<length;i++)trail.add(new float[]{x-(float)Math.cos(a)*i*5.2f,y-(float)Math.sin(a)*i*5.2f});} }
+    private static class Bot { float x,y,angle,speed; int score,length; final int color; final ArrayList<float[]> trail=new ArrayList<>(); Bot(float x,float y,float a,float s,int c){this.x=x;this.y=y;angle=a;speed=s;color=c;score=100000+(int)(Math.random()*200001);length=18;for(int i=0;i<length;i++)trail.add(new float[]{x-(float)Math.cos(a)*i*5.2f,y-(float)Math.sin(a)*i*5.2f});} }
+    private static class ScoreEntry { final String name; final int score; ScoreEntry(String n,int s){name=n;score=s;} }
+    private void showLeaderboard(ArrayList<ScoreEntry> entries,String mode){
+        Collections.sort(entries,(a,b)->Integer.compare(b.score,a.score));
+        StringBuilder out=new StringBuilder(mode).append(" TOP 5\\n");
+        for(int i=0;i<Math.min(5,entries.size());i++){ScoreEntry e=entries.get(i);out.append(i+1).append(". ").append(e.name).append("  ").append(String.format(java.util.Locale.US,"%,d",e.score)).append("\\n");}
+        String value=out.toString().trim();runOnUiThread(()->{if(leaderboardView!=null)leaderboardView.setText(value);});
+    }
 
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
@@ -172,6 +179,7 @@ public class NativeGameActivity extends Activity {
         gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(12),dp(12),0,0);gameLayer.addView(hud,hp);
+        leaderboardView=text("LEADERBOARD\\nLoading…",11,0xffe8f5ff,true);leaderboardView.setPadding(dp(10),dp(8),dp(10),dp(8));leaderboardView.setBackground(panel(0xdd102b49,0xff328bd0));FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(190),-2,Gravity.TOP|Gravity.LEFT);lp.setMargins(dp(12),dp(66),0,0);gameLayer.addView(leaderboardView,lp);
         status=text(useOnline?"Connecting…":"OFFLINE MODE",11,Color.WHITE,true);status.setPadding(dp(10),dp(7),dp(10),dp(7));status.setBackground(panel(0xdd102b49,0xff328bd0));
         FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);sp.topMargin=dp(12);gameLayer.addView(status,sp);
         Button back=button("MENU",0xff334f70);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(82),dp(46),Gravity.TOP|Gravity.RIGHT);bp.setMargins(0,dp(10),dp(10),0);gameLayer.addView(back,bp);back.setOnClickListener(v->showMenu());
@@ -224,13 +232,14 @@ public class NativeGameActivity extends Activity {
             if("welcome".equals(type)){playerId=root.optString("id");return;}
             if("gameover".equals(type)){runOnUiThread(()->status.setText("GAME OVER • MENU"));return;}
             if(!"state".equals(type))return;
-            JSONArray all=root.optJSONArray("players");if(all==null)all=root.optJSONArray("visiblePlayers");if(all==null)return;
+            JSONArray all=root.optJSONArray("players");if(all==null)all=root.optJSONArray("visiblePlayers");if(all==null)return;ArrayList<ScoreEntry> leaderboardEntries=new ArrayList<>();
             JSONArray foodsJson=root.optJSONArray("foods"),magnetsJson=root.optJSONArray("magnetDrops"),cratesJson=root.optJSONArray("crates");ArrayList<Float> p=new ArrayList<>(),t=new ArrayList<>(),f=new ArrayList<>(),radar=new ArrayList<>();ArrayList<float[]> mini=new ArrayList<>();float cx=16800,cy=16800,cameraHeight=850;
-            for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String oid=o.optString("id");float ox=(float)o.optDouble("x"),oy=(float)o.optDouble("y");ArrayList<float[]> trail=onlineTrails.get(oid);if(trail==null){trail=new ArrayList<>();onlineTrails.put(oid,trail);}if(trail.isEmpty()||Math.hypot(ox-trail.get(trail.size()-1)[0],oy-trail.get(trail.size()-1)[1])>2){trail.add(new float[]{ox,oy});while(trail.size()>360)trail.remove(0);}int wanted=Math.min(360,12+o.optInt("score")/2);while(trail.size()>wanted)trail.remove(0);int off=t.size()/2,cnt=trail.size();for(float[] pt:trail){t.add(pt[0]);t.add(pt[1]);}
+            for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String oid=o.optString("id");String playerName=o.optString("name","Player");int playerScore=o.optInt("score");leaderboardEntries.add(new ScoreEntry(playerName,playerScore));float ox=(float)o.optDouble("x"),oy=(float)o.optDouble("y");ArrayList<float[]> trail=onlineTrails.get(oid);if(trail==null){trail=new ArrayList<>();onlineTrails.put(oid,trail);}if(trail.isEmpty()||Math.hypot(ox-trail.get(trail.size()-1)[0],oy-trail.get(trail.size()-1)[1])>2){trail.add(new float[]{ox,oy});while(trail.size()>360)trail.remove(0);}int wanted=Math.min(360,12+o.optInt("score")/2);while(trail.size()>wanted)trail.remove(0);int off=t.size()/2,cnt=trail.size();for(float[] pt:trail){t.add(pt[0]);t.add(pt[1]);}
                 int rgb;try{rgb=Color.parseColor(o.optString("skin","#9be34d"));}catch(Exception ex){rgb=Color.GREEN;}
                 p.add(ox);p.add(oy);p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);p.add((float)o.optDouble("angle"));p.add((float)off);p.add((float)cnt);
                 if(oid.equals(playerId)){cx=ox;cy=oy;localX=ox;localY=oy;mapX=ox;mapY=oy;cameraHeight=850+Math.min(1100f,Math.max(0,o.optInt("score"))*4.5f);}else{radar.add(ox);radar.add(oy);mini.add(new float[]{ox,oy,3});}if(oid.equals(playerId)){runOnUiThread(()->{if(miniMap!=null)miniMap.invalidate();});final int sc=o.optInt("score");if(sc>bestScore){bestScore=sc;saveData.edit().putInt("best_score",bestScore).apply();}runOnUiThread(()->scoreView.setText("SCORE  "+sc+"  •  BEST "+bestScore));}
             }
+            showLeaderboard(leaderboardEntries,"ONLINE");
             if(foodsJson!=null)for(int i=0;i<foodsJson.length();i++){JSONObject o=foodsJson.optJSONObject(i);if(o==null)continue;float fx=(float)o.optDouble("x"),fy=(float)o.optDouble("y"),fr=(float)o.optDouble("r",9);int foodValue=o.optInt("value",0),shownMultiplier=foodValue>=100?9:foodValue>=25?5:Math.max(1,o.optInt("multiplier",1));if(foodValue>0)fr=Math.max(fr,10+Math.min(24,foodValue*.08f));int rgb;try{rgb=Color.parseColor(o.optString("color","#ff9b4a"));}catch(Exception ex){rgb=Color.YELLOW;}f.add(fx);f.add(fy);f.add(fr);f.add(Color.red(rgb)/255f);f.add(Color.green(rgb)/255f);f.add(Color.blue(rgb)/255f);f.add(0f);f.add((float)shownMultiplier);mini.add(new float[]{fx,fy,0});}
             if(cratesJson!=null)for(int i=0;i<cratesJson.length();i++){JSONObject o=cratesJson.optJSONObject(i);if(o==null)continue;float x=(float)o.optDouble("x"),y=(float)o.optDouble("y");f.add(x);f.add(y);f.add(22f);f.add(.72f);f.add(.43f);f.add(.19f);f.add(1f);f.add(0f);mini.add(new float[]{x,y,1});}
             if(magnetsJson!=null)for(int i=0;i<magnetsJson.length();i++){JSONObject o=magnetsJson.optJSONObject(i);if(o==null)continue;float x=(float)o.optDouble("x"),y=(float)o.optDouble("y");f.add(x);f.add(y);f.add(18f);f.add(.22f);f.add(.82f);f.add(1f);f.add(2f);f.add(0f);mini.add(new float[]{x,y,2});}
@@ -253,6 +262,7 @@ public class NativeGameActivity extends Activity {
         ArrayList<Float> f=new ArrayList<>();ArrayList<float[]> mini=new ArrayList<>();for(Bot bot:offlineBots)mini.add(new float[]{bot.x,bot.y,3});for(float[] food:localFoods){f.add(food[0]);f.add(food[1]);f.add(food[2]);f.add(food[3]);f.add(food[4]);f.add(food[5]);f.add(0f);f.add(food[6]);mini.add(new float[]{food[0],food[1],0});}for(float[] box:localCrates){f.add(box[0]);f.add(box[1]);f.add(22f);f.add(.72f);f.add(.43f);f.add(.19f);f.add(1f);f.add(0f);mini.add(new float[]{box[0],box[1],1});}for(float[] magnet:localMagnets){f.add(magnet[0]);f.add(magnet[1]);f.add(18f);f.add(.22f);f.add(.82f);f.add(1f);f.add(2f);f.add(0f);mini.add(new float[]{magnet[0],magnet[1],2});}synchronized(mapObjects){mapObjects.clear();mapObjects.addAll(mini);}nativeSetWorld(players,array(tr),array(f),localX,localY,850+Math.min(1100f,Math.max(0,localLength-12)*5.0f),0);
         if(localScore>bestScore){bestScore=localScore;saveData.edit().putInt("best_score",bestScore).apply();}
         scoreView.setText("SCORE  "+localScore+"  •  BEST "+bestScore);
+        ArrayList<ScoreEntry> entries=new ArrayList<>();entries.add(new ScoreEntry("YOU",localScore));for(int i=0;i<offlineBots.size();i++)entries.add(new ScoreEntry(String.format(java.util.Locale.US,"BOT %02d",i+1),offlineBots.get(i).score));showLeaderboard(entries,"OFFLINE");
     }
     private void spawnFood(){for(int n=0;n<2&&localFoods.size()<500;n++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,7+random.nextFloat()*5,0.95f,0.48f,0.18f,1+random.nextInt(9)});}
     private void spawnDonutDrop(float x,float y,int length,int score){int count=Math.min(24,4+length/12),base=Math.min(9,2+score/25);for(int i=0;i<count&&localFoods.size()<500;i++){float a=random.nextFloat()*6.28318f,d=18+random.nextFloat()*85,m=base+random.nextInt(Math.max(1,10-base));localFoods.add(new float[]{Math.max(100,Math.min(33500,x+(float)Math.cos(a)*d)),Math.max(100,Math.min(33500,y+(float)Math.sin(a)*d)),10+m*1.7f,1f,.62f,.18f,m});}}
