@@ -24,6 +24,7 @@ import org.json.JSONObject;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.util.*;
+import java.io.InputStream;
 
 public class NativeGameActivity extends Activity {
     static { System.loadLibrary("snaker_native"); }
