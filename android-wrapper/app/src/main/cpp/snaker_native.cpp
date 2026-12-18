@@ -13,6 +13,7 @@ static float camX=16800,camY=16800,camHeight=850,renderHeight=850;
 static GLuint program=0,headTex=0,bodyTex=0,bgTex=0;
 static GLint colorLoc=-1,viewLoc=-1,useTexLoc=-1,timeLoc=-1;
 static std::atomic<bool> boostActive(false);
+static std::atomic<int> headStyle(0);
 struct BoostParticle { float x,y,vx,vy,life,maxLife,size; };
 static std::vector<BoostParticle> boostParticles;
 static std::vector<BoostParticle> eatParticles;
@@ -68,11 +69,12 @@ static void drawSpaceFood(float x,float y,float r,float cr,float cg,float cb,flo
 }
 static std::vector<float> ribbon(const std::vector<float>& pts,int off,int count,float radius,std::vector<float>& uv){
  std::vector<float> v;if(count<2)return v;v.reserve((size_t)count*4);uv.reserve((size_t)count*4);
- for(int i=0;i<count;i++){int a=std::max(0,i-1),b=std::min(count-1,i+1);float dx=pts[(off+b)*2]-pts[(off+a)*2],dy=pts[(off+b)*2+1]-pts[(off+a)*2+1],len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}float nx=-dy/len,ny=dx/len,x=pts[(off+i)*2],y=pts[(off+i)*2+1];v.push_back(x+nx*radius);v.push_back(y+ny*radius);v.push_back(x-nx*radius);v.push_back(y-ny*radius);float u=(float)i/(count-1);uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);}
+ for(int i=0;i<count;i++){int a=std::max(0,i-1),b=std::min(count-1,i+1);float dx=pts[(off+b)*2]-pts[(off+a)*2],dy=pts[(off+b)*2+1]-pts[(off+a)*2+1],len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}float nx=-dy/len,ny=dx/len,x=pts[(off+i)*2],y=pts[(off+i)*2+1];float u=(float)i/(count-1);float taper=(i>count-8)?(0.28f+0.72f*(float)(count-1-i)/7.0f):1.0f;float rr=radius*taper;v.push_back(x+nx*rr);v.push_back(y+ny*rr);v.push_back(x-nx*rr);v.push_back(y-ny*rr);uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);}
  return v;
 }
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeOnContextCreated(JNIEnv*,jclass){program=0;headTex=0;bodyTex=0;bgTex=0;colorLoc=-1;viewLoc=-1;useTexLoc=-1;timeLoc=-1;boostParticles.clear();eatParticles.clear();radarTargets.clear();initGL();}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetBoost(JNIEnv*,jobject,jboolean active){boostActive.store(active==JNI_TRUE);}
+extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetHeadStyle(JNIEnv*,jobject,jint style){headStyle.store(std::max(0,std::min(43,(int)style)));}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetRadar(JNIEnv* env,jobject,jboolean active,jfloatArray targets,jfloat x,jfloat y){radarEnabled.store(active==JNI_TRUE);std::lock_guard<std::mutex> lock(dataMutex);radarTargets.clear();if(targets){jsize n=env->GetArrayLength(targets);radarTargets.resize(n);if(n)env->GetFloatArrayRegion(targets,0,n,radarTargets.data());}radarX=x;radarY=y;}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeFoodEaten(JNIEnv*,jobject,jfloat x,jfloat y,jint value){for(int i=0;i<18&&eatParticles.size()<160;i++){float a=particleRand()*6.2831853f,s=1.5f+particleRand()*4.0f;BoostParticle q;q.x=x;q.y=y;q.vx=cosf(a)*s;q.vy=sinf(a)*s;q.life=q.maxLife=.25f+particleRand()*.35f;q.size=2.0f+particleRand()*4.0f;eatParticles.push_back(q);}}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetBackground(JNIEnv* env,jclass,jintArray px,jint w,jint h){if(bgTex)glDeleteTextures(1,&bgTex);bgTex=makeTexture(env,px,w,h);}
@@ -129,10 +131,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  if(radarEnabled.load()){std::vector<float> lines;{std::lock_guard<std::mutex> lock(dataMutex);for(size_t k=0;k+1<radarTargets.size();k+=2){lines.push_back(radarX);lines.push_back(radarY);lines.push_back(radarTargets[k]);lines.push_back(radarTargets[k+1]);}}draw(lines,GL_LINES,.15f,.85f,1.0f);}
  for(size_t i=0;i+7<p.size();i+=8){float r=p[i+2],g=p[i+3],b=p[i+4],ang=p[i+5];int off=(int)p[i+6],cnt=(int)p[i+7];float growth=(float)std::max(0,cnt-12),zoomComp=std::max(1.0f,hh/420.0f);
   if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;float bodyRadius=(18.0f+sqrtf(growth)*1.8f)*zoomComp;auto body=ribbon(t,off,cnt,bodyRadius,uv);if(bodyTex)drawTextured(body,uv,GL_TRIANGLE_STRIP,bodyTex,r,g,b);else draw(body,GL_TRIANGLE_STRIP,r,g,b);
-   // Repeating warm paw-print markings like the reference trail skin.
-   int stride=std::max(7,cnt/28);for(int j=4;j<cnt-4;j+=stride){float px=t[(off+j)*2],py=t[(off+j)*2+1];int a=std::max(0,j-1),b=std::min(cnt-1,j+1);float dx=t[(off+b)*2]-t[(off+a)*2],dy=t[(off+b)*2+1]-t[(off+a)*2+1],ln=std::max(.001f,sqrtf(dx*dx+dy*dy)),nx=-dy/ln,ny=dx/ln;float pr=bodyRadius*.34f;float pawX=px+nx*bodyRadius*.12f,pawY=py+ny*bodyRadius*.12f;draw(circle(pawX,pawY,pr*.72f),GL_TRIANGLE_FAN,.78f,.22f,.045f);for(int z=-1;z<=1;z++){float side=z*pr*.72f;draw(circle(pawX+nx*side+dx/ln*pr*.58f,pawY+ny*side+dy/ln*pr*.58f,pr*.34f),GL_TRIANGLE_FAN,.82f,.28f,.055f);}}
+
   }
   float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=(28.0f+sqrtf(growth)*2.0f)*zoomComp;std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
-  if(headTex)drawTextured(q,{1,0,0,0,0,1,1,1},GL_TRIANGLE_FAN,headTex,r,g,b);else{draw(circle(x,y,rad*1.08f),GL_TRIANGLE_FAN,.04f,.36f,.92f);draw(circle(x,y,rad*.91f),GL_TRIANGLE_FAN,.10f,.72f,1.0f);draw(circle(x+cs*rad*.18f-sn*rad*.34f,y+sn*rad*.18f+cs*rad*.34f,rad*.61f),GL_TRIANGLE_FAN,r,g,b);float ex=x+cs*rad*.30f,ey=y+sn*rad*.30f;draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);}
+  if(headTex){static const float headPalette[8][3]={{1,1,1},{.55f,.88f,1},{.78f,.62f,1},{1,.66f,.42f},{1,.55f,.78f},{.95f,.92f,.58f},{.68f,1,.65f},{.95f,.72f,.95f}};int hs=headStyle.load()%8;drawTextured(q,{1,0,0,0,0,1,1,1},GL_TRIANGLE_FAN,headTex,r*headPalette[hs][0],g*headPalette[hs][1],b*headPalette[hs][2]);}else{draw(circle(x,y,rad*1.08f),GL_TRIANGLE_FAN,.04f,.36f,.92f);draw(circle(x,y,rad*.91f),GL_TRIANGLE_FAN,.10f,.72f,1.0f);draw(circle(x+cs*rad*.18f-sn*rad*.34f,y+sn*rad*.18f+cs*rad*.34f,rad*.61f),GL_TRIANGLE_FAN,r,g,b);float ex=x+cs*rad*.30f,ey=y+sn*rad*.30f;draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);}
  }
 }
