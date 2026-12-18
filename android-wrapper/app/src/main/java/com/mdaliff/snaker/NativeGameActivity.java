@@ -197,7 +197,7 @@ public class NativeGameActivity extends Activity {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         MiniMap(){super(NativeGameActivity.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
         @Override protected void onDraw(Canvas c){
-            float w=getWidth(),h=getHeight(),pad=dp(8),innerW=w-pad*2,innerH=h-pad*2,scale=Math.min(innerW,innerH)/33600f;
+            float w=getWidth(),h=getHeight(),cx=w*.5f,cy=h*.53f,pad=dp(8),innerW=w-pad*2,innerH=h-pad*2,scale=Math.min(innerW,innerH)/33600f;
             paint.setStyle(Paint.Style.FILL);paint.setColor(0xf20a1b30);c.drawRoundRect(0,0,w,h,dp(12),dp(12),paint);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xff39cfff);c.drawRoundRect(dp(2),dp(2),w-dp(2),h-dp(2),dp(10),dp(10),paint);
             paint.setStrokeWidth(dp(1));paint.setColor(0x6659c9f2);c.drawCircle(cx,cy,Math.min(w,h)*.20f,paint);c.drawCircle(cx,cy,Math.min(w,h)*.39f,paint);
