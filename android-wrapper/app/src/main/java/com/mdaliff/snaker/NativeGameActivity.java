@@ -355,7 +355,7 @@ public class NativeGameActivity extends Activity {
             if(!"state".equals(type))return;
             JSONArray all=root.optJSONArray("players");if(all==null)all=root.optJSONArray("visiblePlayers");if(all==null)return;ArrayList<ScoreEntry> leaderboardEntries=new ArrayList<>();
             JSONArray foodsJson=root.optJSONArray("foods"),magnetsJson=root.optJSONArray("magnetDrops"),cratesJson=root.optJSONArray("crates");ArrayList<Float> p=new ArrayList<>(),t=new ArrayList<>(),f=new ArrayList<>(),radar=new ArrayList<>();ArrayList<float[]> mini=new ArrayList<>();float cx=16800,cy=16800,cameraHeight=850;
-            for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String oid=o.optString("id");String playerName=o.optString("name","Player");int playerScore=o.optInt("score");leaderboardEntries.add(new ScoreEntry(playerName,playerScore));float ox=(float)o.optDouble("x"),oy=(float)o.optDouble("y");int wanted=Math.max(12,12+o.optInt("score")/2);ArrayList<float[]> trail=onlineTrails.get(oid);if(trail==null){trail=new ArrayList<>();onlineTrails.put(oid,trail);}if(trail.isEmpty()||Math.hypot(ox-trail.get(trail.size()-1)[0],oy-trail.get(trail.size()-1)[1])>2){trail.add(new float[]{ox,oy});}while(trail.size()>wanted)trail.remove(0);int off=t.size()/2,cnt=trail.size();for(float[] pt:trail){t.add(pt[0]);t.add(pt[1]);}
+            for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String oid=o.optString("id");String playerName=o.optString("name","Player");int playerScore=o.optInt("score");leaderboardEntries.add(new ScoreEntry(playerName,playerScore));float ox=(float)o.optDouble("x"),oy=(float)o.optDouble("y");int wanted=Math.max(12,12+o.optInt("score")/2);ArrayList<float[]> trail=onlineTrails.get(oid);if(trail==null){trail=new ArrayList<>();onlineTrails.put(oid,trail);}advanceTrailOldestFirst(trail,ox,oy,wanted,7.75f);int off=t.size()/2,cnt=trail.size();for(float[] pt:trail){t.add(pt[0]);t.add(pt[1]);}
                 int rgb;try{rgb=Color.parseColor(o.optString("skin","#ffd45a"));}catch(Exception ex){rgb=Color.GREEN;}
                 p.add(ox);p.add(oy);p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);p.add((float)o.optDouble("angle"));p.add((float)off);p.add((float)cnt);
                 if(oid.equals(playerId)){cx=ox;cy=oy;localX=ox;localY=oy;mapX=ox;mapY=oy;cameraHeight=420;}else{radar.add(ox);radar.add(oy);mini.add(new float[]{ox,oy,3});}if(oid.equals(playerId)){runOnUiThread(()->{if(miniMap!=null)miniMap.invalidate();});final int sc=o.optInt("score");if(sc>bestScore){bestScore=sc;saveData.edit().putInt("best_score",bestScore).apply();}runOnUiThread(()->scoreView.setText("SCORE  "+sc+"  •  BEST "+bestScore));}
@@ -370,13 +370,27 @@ public class NativeGameActivity extends Activity {
         }catch(Exception ignored){}
     }
     private float[] array(ArrayList<Float> a){float[] r=new float[a.size()];for(int i=0;i<r.length;i++)r[i]=a.get(i);return r;}
+    private void advanceTrailNewestFirst(ArrayList<float[]> trail,float x,float y,int maxPoints,float spacing){
+        if(trail.isEmpty()){trail.add(new float[]{x,y});return;}
+        float[] prev=trail.get(0);float dx=x-prev[0],dy=y-prev[1];
+        int steps=Math.max(1,(int)Math.ceil(Math.hypot(dx,dy)/spacing));
+        for(int k=1;k<=steps;k++){float f=(float)k/steps;trail.add(0,new float[]{prev[0]+dx*f,prev[1]+dy*f});}
+        while(trail.size()>maxPoints)trail.remove(trail.size()-1);
+    }
+    private void advanceTrailOldestFirst(ArrayList<float[]> trail,float x,float y,int maxPoints,float spacing){
+        if(trail.isEmpty()){trail.add(new float[]{x,y});return;}
+        float[] prev=trail.get(trail.size()-1);float dx=x-prev[0],dy=y-prev[1];
+        int steps=Math.max(1,(int)Math.ceil(Math.hypot(dx,dy)/spacing));
+        for(int k=1;k<=steps;k++){float f=(float)k/steps;trail.add(new float[]{prev[0]+dx*f,prev[1]+dy*f});}
+        while(trail.size()>maxPoints)trail.remove(0);
+    }
     private void offlineTick(){
         if(offlineDead)return;
         float speed=boost?8.5f:4.4f;if("ROTATE".equals(selectedMode))angle+=0.055f;
         localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
         if("PORTAL".equals(selectedMode)&&portalCooldown<=0){if(Math.hypot(localX-5200,localY-5200)<70){localX=28400;localY=28400;portalCooldown=30;}else if(Math.hypot(localX-28400,localY-28400)<70){localX=5200;localY=5200;portalCooldown=30;}}if(portalCooldown>0)portalCooldown--;
         localX=Math.max(80,Math.min(33520,localX));localY=Math.max(80,Math.min(33520,localY));mapX=localX;mapY=localY;if(miniMap!=null)miniMap.invalidate();
-        localTrail.add(0,new float[]{localX,localY});localLength=Math.max(90,90+localScore/2);while(localTrail.size()>localLength)localTrail.remove(localTrail.size()-1);if(touchesTrail(localX,localY,localTrail,12,bodyCollisionRadius(localLength))){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));return;}
+        localLength=Math.max(90,90+localScore/2);advanceTrailNewestFirst(localTrail,localX,localY,localLength,5.5f);if(touchesTrail(localX,localY,localTrail,12,bodyCollisionRadius(localLength))){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));return;}
         for(int i=localFoods.size()-1;i>=0;i--){float[] food=localFoods.get(i);if(Math.hypot(localX-food[0],localY-food[1])<27+food[2]*.35f){localFoods.remove(i);int value=Math.round(10f*food[6]);localScore+=value;nativeFoodEaten(food[0],food[1],value);spawnFood();}}
         for(int bi=offlineBots.size()-1;bi>=0;bi--){Bot bot=offlineBots.get(bi);tickBot(bot);if(botTouchesPlayerTrail(bot)){spawnDonutDrop(bot.trail,bot.x,bot.y,bot.score);offlineBots.remove(bi);offlineBots.add(new Bot(2500+random.nextFloat()*28600,2500+random.nextFloat()*28600,random.nextFloat()*6.28318f,3.7f+random.nextFloat(),bot.color));}}
         for(Bot bot:offlineBots){if(playerTouchesBotTrail(bot)){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));break;}}
