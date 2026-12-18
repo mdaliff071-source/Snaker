@@ -15,6 +15,10 @@ static GLint colorLoc=-1,viewLoc=-1,useTexLoc=-1;
 static std::atomic<bool> boostActive(false);
 struct BoostParticle { float x,y,vx,vy,life,maxLife,size; };
 static std::vector<BoostParticle> boostParticles;
+static std::vector<BoostParticle> eatParticles;
+static std::vector<float> radarTargets;
+static float radarX=16800,radarY=16800;
+static std::atomic<bool> radarEnabled(false);
 static unsigned int particleSeed=0x51A7u;
 static float particleRand(){particleSeed^=particleSeed<<13;particleSeed^=particleSeed>>17;particleSeed^=particleSeed<<5;return (particleSeed&0x00ffffffu)/16777215.0f;}
 static const char* vs="attribute vec2 aPos; attribute vec2 aUV; uniform vec4 uView; varying vec2 vUV; void main(){vec2 p=(aPos-uView.xy)/uView.zw;gl_Position=vec4(p.x,-p.y,0.0,1.0);vUV=aUV;}";
@@ -39,12 +43,19 @@ static std::vector<float> ribbon(const std::vector<float>& pts,int off,int count
  for(int i=0;i<count;i++){int a=std::max(0,i-1),b=std::min(count-1,i+1);float dx=pts[(off+b)*2]-pts[(off+a)*2],dy=pts[(off+b)*2+1]-pts[(off+a)*2+1],len=sqrtf(dx*dx+dy*dy);if(len<.0001f){dx=1;dy=0;len=1;}float nx=-dy/len,ny=dx/len,x=pts[(off+i)*2],y=pts[(off+i)*2+1];v.push_back(x+nx*radius);v.push_back(y+ny*radius);v.push_back(x-nx*radius);v.push_back(y-ny*radius);float u=(float)i/(count-1);uv.push_back(u);uv.push_back(0);uv.push_back(u);uv.push_back(1);}
  return v;
 }
-extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeOnContextCreated(JNIEnv*,jclass){program=0;headTex=0;bodyTex=0;bgTex=0;colorLoc=-1;viewLoc=-1;useTexLoc=-1;boostParticles.clear();initGL();}
+extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeOnContextCreated(JNIEnv*,jclass){program=0;headTex=0;bodyTex=0;bgTex=0;colorLoc=-1;viewLoc=-1;useTexLoc=-1;boostParticles.clear();eatParticles.clear();radarTargets.clear();initGL();}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetBoost(JNIEnv*,jobject,jboolean active){boostActive.store(active==JNI_TRUE);}
+extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetRadar(JNIEnv* env,jobject,jboolean active,jfloatArray targets,jfloat x,jfloat y){radarEnabled.store(active==JNI_TRUE);std::lock_guard<std::mutex> lock(dataMutex);radarTargets.clear();if(targets){jsize n=env->GetArrayLength(targets);radarTargets.resize(n);if(n)env->GetFloatArrayRegion(targets,0,n,radarTargets.data());}radarX=x;radarY=y;}
+extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeFoodEaten(JNIEnv*,jobject,jfloat x,jfloat y,jint value){for(int i=0;i<18&&eatParticles.size()<160;i++){float a=particleRand()*6.2831853f,s=1.5f+particleRand()*4.0f;BoostParticle q;q.x=x;q.y=y;q.vx=cosf(a)*s;q.vy=sinf(a)*s;q.life=q.maxLife=.25f+particleRand()*.35f;q.size=2.0f+particleRand()*4.0f;eatParticles.push_back(q);}}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetBackground(JNIEnv* env,jclass,jintArray px,jint w,jint h){if(bgTex)glDeleteTextures(1,&bgTex);bgTex=makeTexture(env,px,w,h);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetTextures(JNIEnv* env,jclass,jintArray h,jint hw,jint hh,jintArray b,jint bw,jint bh){initGL();if(headTex)glDeleteTextures(1,&headTex);if(bodyTex)glDeleteTextures(1,&bodyTex);headTex=makeTexture(env,h,hw,hh);bodyTex=makeTexture(env,b,bw,bh);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetWorld(JNIEnv* env,jobject,jfloatArray p,jfloatArray t,jfloatArray f,jfloat cx,jfloat cy,jfloat,jfloat){
  std::lock_guard<std::mutex> lock(dataMutex);auto cp=[&](jfloatArray a,std::vector<float>& o){jsize n=a?env->GetArrayLength(a):0;o.resize(n);if(n)env->GetFloatArrayRegion(a,0,n,o.data());};cp(p,players);cp(t,trails);cp(f,foods);camX=cx;camY=cy;
+}
+static void drawFoodDigit(float x,float y,int digit,float scale){
+ static const int segs[10][7]={{1,1,1,1,1,1,0},{0,1,1,0,0,0,0},{1,1,0,1,1,0,1},{1,1,1,1,0,0,1},{0,1,1,0,0,1,1},{1,0,1,1,0,1,1},{1,0,1,1,1,1,1},{1,1,1,0,0,0,0},{1,1,1,1,1,1,1},{1,1,1,1,0,1,1}};
+ if(digit<0||digit>9)return;float w=7*scale,h=10*scale;std::vector<float> v;auto line=[&](float ax,float ay,float bx,float by){v.push_back(ax);v.push_back(ay);v.push_back(bx);v.push_back(by);};
+ if(segs[digit][0])line(x,y,x+w,y);if(segs[digit][1])line(x+w,y,x+w,y+h*.5f);if(segs[digit][2])line(x+w,y+h*.5f,x+w,y+h);if(segs[digit][3])line(x,y+h,x+w,y+h);if(segs[digit][4])line(x,y+h*.5f,x,y+h);if(segs[digit][5])line(x,y,x,y+h*.5f);if(segs[digit][6])line(x,y+h*.5f,x+w,y+h*.5f);draw(v,GL_LINES,1.0f,.96f,.72f);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeRender(JNIEnv*,jobject,jint w,jint h){
  initGL();glViewport(0,0,w,h);glClearColor(.012f,.035f,.105f,1);glClear(GL_COLOR_BUFFER_BIT);
@@ -84,8 +95,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
    }
  }
  for(const auto& q:boostParticles){float k=std::max(0.0f,q.life/q.maxLife),r=q.size*(.45f+.55f*k);draw(circle(q.x,q.y,r*1.8f),GL_TRIANGLE_FAN,.03f,.34f+.25f*k, .95f);draw(circle(q.x,q.y,r*.62f),GL_TRIANGLE_FAN,.38f,.88f,1.0f);}
+ for(auto it=eatParticles.begin();it!=eatParticles.end();){it->life-=1.0f/60.0f;if(it->life<=0){it=eatParticles.erase(it);continue;}it->x+=it->vx;it->y+=it->vy;it->vx*=.94f;it->vy*=.94f;float k=it->life/it->maxLife;draw(circle(it->x,it->y,it->size*k),GL_TRIANGLE_FAN,1.0f,.65f+.25f*k,.12f);++it;}
  // Food, unopened crates and magnets share an 8-float world-object record.
- for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}draw(circle(x,y,r*1.35f),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x-r*.12f,y-r*.18f,r*.9f),GL_TRIANGLE_FAN,std::min(1.0f,cr+.28f),std::min(1.0f,cg+.24f),std::min(1.0f,cb+.18f));draw(circle(x,y,r*.35f),GL_TRIANGLE_FAN,.025f,.065f,.15f);draw(circle(x-r*.32f,y-r*.36f,r*.13f),GL_TRIANGLE_FAN,1.0f,.88f,.63f);}
+ for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}draw(circle(x,y,r*1.35f),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x-r*.12f,y-r*.18f,r*.9f),GL_TRIANGLE_FAN,std::min(1.0f,cr+.28f),std::min(1.0f,cg+.24f),std::min(1.0f,cb+.18f));draw(circle(x,y,r*.35f),GL_TRIANGLE_FAN,.025f,.065f,.15f);draw(circle(x-r*.32f,y-r*.36f,r*.13f),GL_TRIANGLE_FAN,1.0f,.88f,.63f);int mult=std::max(1,std::min(9,(int)f[i+7]));drawFoodDigit(x-3.5f,y-r-17.0f,mult,1.25f);}
+ if(radarEnabled.load()){std::vector<float> lines;{std::lock_guard<std::mutex> lock(dataMutex);for(size_t k=0;k+1<radarTargets.size();k+=2){lines.push_back(radarX);lines.push_back(radarY);lines.push_back(radarTargets[k]);lines.push_back(radarTargets[k+1]);}}draw(lines,GL_LINES,.15f,.85f,1.0f);}
  for(size_t i=0;i+7<p.size();i+=8){float r=p[i+2],g=p[i+3],b=p[i+4],ang=p[i+5];int off=(int)p[i+6],cnt=(int)p[i+7];
   if(off>=0&&cnt>1&&((size_t)(off+cnt)*2)<=t.size()){std::vector<float> uv;auto body=ribbon(t,off,cnt,13,uv);if(bodyTex)drawTextured(body,uv,GL_TRIANGLE_STRIP,bodyTex,r,g,b);else draw(body,GL_TRIANGLE_STRIP,r,g,b);}
   float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=22;std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
