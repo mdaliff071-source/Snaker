@@ -389,7 +389,7 @@ public class NativeGameActivity extends Activity {
         int steps=Math.max(1,(int)Math.ceil(Math.hypot(dx,dy)/spacing));
         for(int k=1;k<=steps;k++){float f=(float)k/steps;trail.add(new float[]{prev[0]+dx*f,prev[1]+dy*f});}
         while(trail.size()>maxPoints)trail.remove(0);
-        if(trail.size()>=2&&trail.size()<maxPoints){float[] tail=trail.get(0),near=trail.get(1);float dx=tail[0]-near[0],dy=tail[1]-near[1],len=(float)Math.hypot(dx,dy);if(len>0.001f){float ux=dx/len,uy=dy/len,tx=tail[0],ty=tail[1];while(trail.size()<maxPoints){tx+=ux*spacing;ty+=uy*spacing;trail.add(0,new float[]{tx,ty});}}}
+        if(trail.size()>=2&&trail.size()<maxPoints){float[] tail=trail.get(0),near=trail.get(1);float tailDx=tail[0]-near[0],tailDy=tail[1]-near[1],len=(float)Math.hypot(tailDx,tailDy);if(len>0.001f){float ux=tailDx/len,uy=tailDy/len,tx=tail[0],ty=tail[1];while(trail.size()<maxPoints){tx+=ux*spacing;ty+=uy*spacing;trail.add(0,new float[]{tx,ty});}}}
     }
     private float scoreGrowth(int score){return (float)(1.0-Math.exp(-Math.max(0,score)/50000.0));}
     private float scoreCameraHeight(int score){return 420.0f+1100.0f*scoreGrowth(score);}
