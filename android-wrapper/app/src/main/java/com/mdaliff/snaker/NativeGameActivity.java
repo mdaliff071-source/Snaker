@@ -298,8 +298,7 @@ public class NativeGameActivity extends Activity {
         for(int i=0;i<24;i++)localCrates.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
         for(int i=0;i<12;i++)localMagnets.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
         surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);gameRenderer=new SnakerRenderer(this);gameRenderer.setSelectedHead(selectedHead);surface.setRenderer(gameRenderer);surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
-        zoomDetector=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){public boolean onScale(ScaleGestureDetector detector){cameraZoom=Math.max(0.55f,Math.min(1.9f,cameraZoom*detector.getScaleFactor()));return true;}});
-        surface.setOnTouchListener((view,event)->{zoomDetector.onTouchEvent(event);return true;});
+        zoomDetector=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){public boolean onScale(ScaleGestureDetector detector){cameraZoom=Math.max(0.30f,Math.min(3.0f,cameraZoom*detector.getScaleFactor()));return true;}});
         gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(12),dp(12),0,0);gameLayer.addView(hud,hp);
@@ -394,7 +393,7 @@ public class NativeGameActivity extends Activity {
         localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
         if("PORTAL".equals(selectedMode)&&portalCooldown<=0){if(Math.hypot(localX-5200,localY-5200)<70){localX=28400;localY=28400;portalCooldown=30;}else if(Math.hypot(localX-28400,localY-28400)<70){localX=5200;localY=5200;portalCooldown=30;}}if(portalCooldown>0)portalCooldown--;
         localX=Math.max(80,Math.min(33520,localX));localY=Math.max(80,Math.min(33520,localY));mapX=localX;mapY=localY;if(miniMap!=null)miniMap.invalidate();
-        localLength=Math.max(90,90+localScore/2);advanceTrailNewestFirst(localTrail,localX,localY,localLength,5.5f);if(touchesTrail(localX,localY,localTrail,12,bodyCollisionRadius(localLength))){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));return;}
+        localLength=Math.max(90,90+localScore/2);advanceTrailNewestFirst(localTrail,localX,localY,localLength,5.5f);
         for(int i=localFoods.size()-1;i>=0;i--){float[] food=localFoods.get(i);if(Math.hypot(localX-food[0],localY-food[1])<27+food[2]*.35f){localFoods.remove(i);int value=Math.round(10f*food[6]);localScore+=value;nativeFoodEaten(food[0],food[1],value);spawnFood();}}
         for(int bi=offlineBots.size()-1;bi>=0;bi--){Bot bot=offlineBots.get(bi);tickBot(bot);if(botTouchesPlayerTrail(bot)){spawnDonutDrop(bot.trail,bot.x,bot.y,bot.score);offlineBots.remove(bi);offlineBots.add(new Bot(2500+random.nextFloat()*28600,2500+random.nextFloat()*28600,random.nextFloat()*6.28318f,3.7f+random.nextFloat(),bot.color));}}
         for(Bot bot:offlineBots){if(playerTouchesBotTrail(bot)){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));break;}}
@@ -428,5 +427,6 @@ public class NativeGameActivity extends Activity {
     }
     private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+",\"skin\":\""+selectedSkin+"\"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
     @Override protected void onDestroy(){running=false;playing=false;handler.removeCallbacks(sendLoop);stopGameMusic();if(socket!=null)socket.close();super.onDestroy();}
+    @Override public boolean dispatchTouchEvent(MotionEvent event){if(zoomDetector!=null)zoomDetector.onTouchEvent(event);return super.dispatchTouchEvent(event);}
     @Override public void onBackPressed(){if(customGLView!=null){customGLView.onPause();customGLView=null;showMenu();}else if(playing)showMenu();else super.onBackPressed();}
 }
