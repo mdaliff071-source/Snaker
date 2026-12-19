@@ -391,7 +391,7 @@ public class NativeGameActivity extends Activity {
         while(trail.size()>maxPoints)trail.remove(0);
     }
     private float scoreGrowth(int score){return (float)(1.0-Math.exp(-Math.max(0,score)/50000.0));}
-    private float scoreCameraHeight(int score){return 420.0f+1980.0f*scoreGrowth(score);}
+    private float scoreCameraHeight(int score){return 420.0f+1100.0f*scoreGrowth(score);}
     private void offlineTick(){
         if(offlineDead)return;
         float speed=boost?8.5f:4.4f;if("ROTATE".equals(selectedMode))angle+=0.055f;
