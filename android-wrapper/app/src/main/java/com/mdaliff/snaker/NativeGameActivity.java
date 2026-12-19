@@ -26,6 +26,7 @@ import java.net.URLEncoder;
 import java.util.*;
 import java.io.InputStream;
 
+// Pinch zoom is handled at Activity dispatch so overlay controls do not block two-finger gestures.
 public class NativeGameActivity extends Activity {
     static { System.loadLibrary("snaker_native"); }
     private GLSurfaceView surface;
