@@ -35,9 +35,6 @@ public class NativeGameActivity extends Activity {
     private final Handler handler = new Handler();
     private volatile float angle = 0f;
     private volatile boolean boost = false;
-    private volatile float cameraZoom=1.0f;
-    private ScaleGestureDetector zoomDetector;
-    private boolean pinchZoomActive=false;
     private View joystickView,boostControlView;
     private NameOverlay nameOverlay;
     private volatile float currentCameraHeight=420f;
@@ -120,7 +117,7 @@ public class NativeGameActivity extends Activity {
         TextView title=text("SNAKER",34,Color.WHITE,true);title.setGravity(Gravity.CENTER);
         TextView subtitle=text("MULTIPLAYER ARENA",11,0xff77dfff,true);subtitle.setGravity(Gravity.CENTER);
         TextView tagline=text("Eat food • Grow longer • Boost fast",14,0xffc9def4,false);tagline.setGravity(Gravity.CENTER);
-        nameInput=new EditText(this);nameInput.setSingleLine(true);nameInput.setText(saveData.getString("player_name",""));nameInput.setHint("Enter player name");nameInput.setTextColor(Color.WHITE);nameInput.setHintTextColor(0xff9ab2ca);nameInput.setTextSize(16);nameInput.setPadding(dp(12),0,dp(12),0);nameInput.setBackground(panel(0xff0b1c33,0xff42658a));
+        nameInput=new EditText(this);nameInput.setSingleLine(true);nameInput.setText(saveData.getString("player_name",""));nameInput.setHint("Enter player name");nameInput.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){saveData.edit().putString("player_name",s.toString()).apply();}public void afterTextChanged(android.text.Editable e){}});nameInput.setTextColor(Color.WHITE);nameInput.setHintTextColor(0xff9ab2ca);nameInput.setTextSize(16);nameInput.setPadding(dp(12),0,dp(12),0);nameInput.setBackground(panel(0xff0b1c33,0xff42658a));
         skinPicker=new Spinner(this);ArrayList<String> menuSkinNames=new ArrayList<>(Arrays.asList(skinNames));menuSkinNames.add("Custom ("+selectedSkin+")");ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,menuSkinNames);skinPicker.setAdapter(adapter);int savedSkin=skins.length;for(int i=0;i<skins.length;i++)if(skins[i].equals(selectedSkin))savedSkin=i;skinPicker.setSelection(savedSkin);
         Button offline=button("PLAY OFFLINE",0xff1489bf);
         Button onlineBtn=button("PLAY ONLINE",0xff248b43);
@@ -295,7 +292,7 @@ public class NativeGameActivity extends Activity {
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
         saveData.edit().putString("player_name",savedName).putString("skin",selectedSkin).apply();
-        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;cameraZoom=1.0f;nativeSetHeadStyle(selectedHead);portalCooldown=0;offlineDead=false;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=90;angle=0;boost=false;playerId="";
+        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;nativeSetHeadStyle(selectedHead);portalCooldown=0;offlineDead=false;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=90;angle=0;boost=false;playerId="";
         localX=16800;localY=16800;mapX=localX;mapY=localY;localTrail.clear();localFoods.clear();localCrates.clear();localMagnets.clear();offlineBots.clear();radarEnabled=true;synchronized(mapObjects){mapObjects.clear();}
         for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*5.5f,localY});
         for(int i=0;i<300;i++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,6+random.nextFloat()*5,0.95f,0.48f,0.18f,1+random.nextInt(9)});
@@ -303,7 +300,6 @@ public class NativeGameActivity extends Activity {
         for(int i=0;i<24;i++)localCrates.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
         for(int i=0;i<12;i++)localMagnets.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
         surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);gameRenderer=new SnakerRenderer(this);gameRenderer.setSelectedHead(selectedHead);surface.setRenderer(gameRenderer);surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
-        zoomDetector=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){public boolean onScale(ScaleGestureDetector detector){cameraZoom=Math.max(0.30f,Math.min(3.0f,cameraZoom*detector.getScaleFactor()));return true;}});
         gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));nameOverlay=new NameOverlay();gameLayer.addView(nameOverlay,new FrameLayout.LayoutParams(-1,-1));
         TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(12),dp(12),0,0);gameLayer.addView(hud,hp);
@@ -368,7 +364,7 @@ public class NativeGameActivity extends Activity {
             for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String oid=o.optString("id");String playerName=o.optString("name",o.optString("username","Player"));if(playerName==null||playerName.trim().isEmpty())playerName="Player";int playerScore=o.optInt("score");leaderboardEntries.add(new ScoreEntry(playerName,playerScore));float ox=(float)o.optDouble("x"),oy=(float)o.optDouble("y");nameTags.add(new NameTag(playerName,ox,oy));int wanted=Math.max(12,12+o.optInt("score")/2);ArrayList<float[]> trail=onlineTrails.get(oid);if(trail==null){trail=new ArrayList<>();onlineTrails.put(oid,trail);}advanceTrailOldestFirst(trail,ox,oy,wanted,7.75f);int off=t.size()/2,cnt=trail.size();for(float[] pt:trail){t.add(pt[0]);t.add(pt[1]);}
                 int rgb;try{rgb=Color.parseColor(o.optString("skin","#ffd45a"));}catch(Exception ex){rgb=Color.GREEN;}
                 p.add(ox);p.add(oy);p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);p.add((float)o.optDouble("angle"));p.add((float)off);p.add((float)cnt);
-                if(oid.equals(playerId)){cx=ox;cy=oy;localX=ox;localY=oy;mapX=ox;mapY=oy;cameraHeight=420.0f/cameraZoom;}else{radar.add(ox);radar.add(oy);mini.add(new float[]{ox,oy,3});}if(oid.equals(playerId)){runOnUiThread(()->{if(miniMap!=null)miniMap.invalidate();});final int sc=o.optInt("score");if(sc>bestScore){bestScore=sc;saveData.edit().putInt("best_score",bestScore).apply();}runOnUiThread(()->scoreView.setText("SCORE  "+sc+"  •  BEST "+bestScore));}
+                if(oid.equals(playerId)){cx=ox;cy=oy;localX=ox;localY=oy;mapX=ox;mapY=oy;cameraHeight=scoreCameraHeight(o.optInt("score"));}else{radar.add(ox);radar.add(oy);mini.add(new float[]{ox,oy,3});}if(oid.equals(playerId)){runOnUiThread(()->{if(miniMap!=null)miniMap.invalidate();});final int sc=o.optInt("score");if(sc>bestScore){bestScore=sc;saveData.edit().putInt("best_score",bestScore).apply();}runOnUiThread(()->scoreView.setText("SCORE  "+sc+"  •  BEST "+bestScore));}
             }
             showLeaderboard(leaderboardEntries,"ONLINE");
             if(foodsJson!=null)for(int i=0;i<foodsJson.length();i++){JSONObject o=foodsJson.optJSONObject(i);if(o==null)continue;float fx=(float)o.optDouble("x"),fy=(float)o.optDouble("y"),fr=(float)o.optDouble("r",9);int foodValue=o.optInt("value",0),shownMultiplier=foodValue>=100?9:foodValue>=25?5:Math.max(1,o.optInt("multiplier",1));if(foodValue>0)fr=Math.max(fr,10+Math.min(24,foodValue*.08f));int rgb;try{rgb=Color.parseColor(o.optString("color","#ff9b4a"));}catch(Exception ex){rgb=Color.YELLOW;}f.add(fx);f.add(fy);f.add(fr);f.add(Color.red(rgb)/255f);f.add(Color.green(rgb)/255f);f.add(Color.blue(rgb)/255f);f.add(0f);f.add((float)shownMultiplier);mini.add(new float[]{fx,fy,0});}
@@ -394,6 +390,7 @@ public class NativeGameActivity extends Activity {
         for(int k=1;k<=steps;k++){float f=(float)k/steps;trail.add(new float[]{prev[0]+dx*f,prev[1]+dy*f});}
         while(trail.size()>maxPoints)trail.remove(0);
     }
+    private float scoreCameraHeight(int score){return 420.0f+Math.min(1980.0f,Math.max(0,score)*0.35f);}
     private void offlineTick(){
         if(offlineDead)return;
         float speed=boost?8.5f:4.4f;if("ROTATE".equals(selectedMode))angle+=0.055f;
@@ -408,8 +405,8 @@ public class NativeGameActivity extends Activity {
         ArrayList<Float> tr=new ArrayList<>(),pl=new ArrayList<>(),targets=new ArrayList<>();ArrayList<NameTag> nameTags=new ArrayList<>();if(!offlineDead)for(float[] pt:localTrail){tr.add(pt[0]);tr.add(pt[1]);}
         if(!offlineDead){nameTags.add(new NameTag(saveData.getString("player_name","Player"),localX,localY));int skin=Color.parseColor(selectedSkin);pl.add(localX);pl.add(localY);pl.add(Color.red(skin)/255f);pl.add(Color.green(skin)/255f);pl.add(Color.blue(skin)/255f);pl.add(angle);pl.add(0f);pl.add((float)localTrail.size());}
         for(Bot bot:offlineBots){nameTags.add(new NameTag("BOT",bot.x,bot.y));int off=tr.size()/2;for(float[] pt:bot.trail){tr.add(pt[0]);tr.add(pt[1]);}pl.add(bot.x);pl.add(bot.y);pl.add(Color.red(bot.color)/255f);pl.add(Color.green(bot.color)/255f);pl.add(Color.blue(bot.color)/255f);pl.add(bot.angle);pl.add((float)off);pl.add((float)bot.trail.size());targets.add(bot.x);targets.add(bot.y);}
-        float[] players=array(pl);currentCameraHeight=420.0f/cameraZoom;if(nameOverlay!=null)nameOverlay.setTags(nameTags);nativeSetRadar(radarEnabled,array(targets),localX,localY);
-        ArrayList<Float> f=new ArrayList<>();ArrayList<float[]> mini=new ArrayList<>();for(Bot bot:offlineBots)mini.add(new float[]{bot.x,bot.y,3});for(float[] food:localFoods){f.add(food[0]);f.add(food[1]);f.add(food[2]);f.add(food[3]);f.add(food[4]);f.add(food[5]);f.add(0f);f.add(food[6]);mini.add(new float[]{food[0],food[1],0});}for(float[] box:localCrates){f.add(box[0]);f.add(box[1]);f.add(22f);f.add(.72f);f.add(.43f);f.add(.19f);f.add(1f);f.add(0f);mini.add(new float[]{box[0],box[1],1});}for(float[] magnet:localMagnets){f.add(magnet[0]);f.add(magnet[1]);f.add(18f);f.add(.22f);f.add(.82f);f.add(1f);f.add(2f);f.add(0f);mini.add(new float[]{magnet[0],magnet[1],2});}synchronized(mapObjects){mapObjects.clear();mapObjects.addAll(mini);}nativeSetWorld(players,array(tr),array(f),localX,localY,420.0f/cameraZoom,0);
+        float[] players=array(pl);currentCameraHeight=scoreCameraHeight(localScore);if(nameOverlay!=null)nameOverlay.setTags(nameTags);nativeSetRadar(radarEnabled,array(targets),localX,localY);
+        ArrayList<Float> f=new ArrayList<>();ArrayList<float[]> mini=new ArrayList<>();for(Bot bot:offlineBots)mini.add(new float[]{bot.x,bot.y,3});for(float[] food:localFoods){f.add(food[0]);f.add(food[1]);f.add(food[2]);f.add(food[3]);f.add(food[4]);f.add(food[5]);f.add(0f);f.add(food[6]);mini.add(new float[]{food[0],food[1],0});}for(float[] box:localCrates){f.add(box[0]);f.add(box[1]);f.add(22f);f.add(.72f);f.add(.43f);f.add(.19f);f.add(1f);f.add(0f);mini.add(new float[]{box[0],box[1],1});}for(float[] magnet:localMagnets){f.add(magnet[0]);f.add(magnet[1]);f.add(18f);f.add(.22f);f.add(.82f);f.add(1f);f.add(2f);f.add(0f);mini.add(new float[]{magnet[0],magnet[1],2});}synchronized(mapObjects){mapObjects.clear();mapObjects.addAll(mini);}nativeSetWorld(players,array(tr),array(f),localX,localY,scoreCameraHeight(localScore),0);
         if(localScore>bestScore){bestScore=localScore;saveData.edit().putInt("best_score",bestScore).apply();}
         scoreView.setText("SCORE  "+localScore+"  •  BEST "+bestScore);
         ArrayList<ScoreEntry> entries=new ArrayList<>();entries.add(new ScoreEntry("YOU",localScore));for(int i=0;i<offlineBots.size();i++)entries.add(new ScoreEntry(String.format(java.util.Locale.US,"BOT %02d",i+1),offlineBots.get(i).score));showLeaderboard(entries,"OFFLINE");
@@ -434,7 +431,6 @@ public class NativeGameActivity extends Activity {
     }
     private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+",\"skin\":\""+selectedSkin+"\"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
     @Override protected void onDestroy(){running=false;playing=false;handler.removeCallbacks(sendLoop);stopGameMusic();if(socket!=null)socket.close();super.onDestroy();}
-    private boolean pointInsideControl(MotionEvent e,int index,View control){if(control==null||control.getWidth()==0||control.getHeight()==0)return false;int[] loc=new int[2];control.getLocationInWindow(loc);float x=e.getX(index),y=e.getY(index);return x>=loc[0]&&x<=loc[0]+control.getWidth()&&y>=loc[1]&&y<=loc[1]+control.getHeight();}
-    @Override public boolean dispatchTouchEvent(MotionEvent event){if(zoomDetector!=null){int action=event.getActionMasked();if(action==MotionEvent.ACTION_POINTER_DOWN&&event.getPointerCount()>=2){pinchZoomActive=!pointInsideControl(event,0,joystickView)&&!pointInsideControl(event,1,joystickView)&&!pointInsideControl(event,0,boostControlView)&&!pointInsideControl(event,1,boostControlView);if(pinchZoomActive)zoomDetector.onTouchEvent(event);}else if(action==MotionEvent.ACTION_MOVE&&pinchZoomActive&&event.getPointerCount()>=2){zoomDetector.onTouchEvent(event);}else if(action==MotionEvent.ACTION_POINTER_UP&&pinchZoomActive){zoomDetector.onTouchEvent(event);pinchZoomActive=false;}else if(action==MotionEvent.ACTION_CANCEL){pinchZoomActive=false;}}return super.dispatchTouchEvent(event);}
+    
     @Override public void onBackPressed(){if(customGLView!=null){customGLView.onPause();customGLView=null;showMenu();}else if(playing)showMenu();else super.onBackPressed();}
 }
