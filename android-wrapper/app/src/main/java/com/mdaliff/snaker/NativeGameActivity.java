@@ -34,6 +34,7 @@ public class NativeGameActivity extends Activity {
     private WebSocketClient socket;
     private final Handler handler = new Handler();
     private volatile float angle = 0f;
+    private volatile float targetAngle = 0f;
     private volatile boolean boost = false;
     private View joystickView,boostControlView;
     private NameOverlay nameOverlay;
@@ -280,7 +281,7 @@ public class NativeGameActivity extends Activity {
 
     private void addGap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,h));}
 
-    private static class Bot { float x,y,angle,speed; int score,length; final int color; final ArrayList<float[]> trail=new ArrayList<>(); Bot(float x,float y,float a,float s,int c){this.x=x;this.y=y;angle=a;speed=s;color=c;score=100000+(int)(Math.random()*200001);length=18;for(int i=0;i<length;i++)trail.add(new float[]{x-(float)Math.cos(a)*i*5.2f,y-(float)Math.sin(a)*i*5.2f});} }
+    private static class Bot { float x,y,angle,speed; int score,length; final int color; final ArrayList<float[]> trail=new ArrayList<>(); Bot(float x,float y,float a,float s,int c){this.x=x;this.y=y;angle=a;speed=s;color=c;score=100000+(int)(Math.random()*200001);length=Math.min(2400,12+score/2);for(int i=0;i<length;i++)trail.add(new float[]{x-(float)Math.cos(a)*i*7.75f,y-(float)Math.sin(a)*i*7.75f});} }
     private static class ScoreEntry { final String name; final int score; ScoreEntry(String n,int s){name=n;score=s;} }
     private void showLeaderboard(ArrayList<ScoreEntry> entries,String mode){
         Collections.sort(entries,(a,b)->Integer.compare(b.score,a.score));
@@ -292,9 +293,9 @@ public class NativeGameActivity extends Activity {
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
         saveData.edit().putString("player_name",savedName).putString("skin",selectedSkin).apply();
-        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;nativeSetHeadStyle(selectedHead);portalCooldown=0;offlineDead=false;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=90;angle=0;boost=false;playerId="";
+        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;nativeSetHeadStyle(selectedHead);portalCooldown=0;offlineDead=false;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=12;angle=0;targetAngle=0;boost=false;playerId="";
         localX=16800;localY=16800;mapX=localX;mapY=localY;localTrail.clear();localFoods.clear();localCrates.clear();localMagnets.clear();offlineBots.clear();radarEnabled=true;synchronized(mapObjects){mapObjects.clear();}
-        for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*5.5f,localY});
+        for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-i*7.75f,localY});
         for(int i=0;i<300;i++)localFoods.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600,6+random.nextFloat()*5,0.95f,0.48f,0.18f,1+random.nextInt(9)});
         if(!useOnline){int[] botColors={Color.rgb(255,90,90),Color.rgb(90,190,255),Color.rgb(255,190,60),Color.rgb(190,110,255),Color.rgb(70,230,170)};for(int i=0;i<20;i++){float bx=2500+random.nextFloat()*28600,by=2500+random.nextFloat()*28600,ba=random.nextFloat()*6.28318f;offlineBots.add(new Bot(bx,by,ba,3.7f+random.nextFloat()*1.0f,botColors[i%botColors.length]));}}
         for(int i=0;i<24;i++)localCrates.add(new float[]{1000+random.nextFloat()*31600,1000+random.nextFloat()*31600});
@@ -322,7 +323,7 @@ public class NativeGameActivity extends Activity {
         Paint p=new Paint(3);float cx,cy,knobX,knobY;boolean active=false;
         Joystick(){super(NativeGameActivity.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
         protected void onDraw(Canvas c){float r=Math.min(getWidth(),getHeight())*.46f;cx=getWidth()/2f;cy=getHeight()/2f;p.setColor(0x5536bdf4);p.setStyle(Paint.Style.FILL);c.drawCircle(cx,cy,r,p);p.setColor(0xaa83dcff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));c.drawCircle(cx,cy,r,p);p.setStyle(Paint.Style.FILL);p.setColor(0xffd9f4ff);float k=active?Math.min(r*.55f,(float)Math.hypot(knobX-cx,knobY-cy)):0;c.drawCircle(active?knobX:cx,active?knobY:cy,dp(25),p);p.setColor(0x8846a9dc);c.drawCircle(active?knobX:cx,active?knobY:cy,dp(17),p);}
-        public boolean onTouchEvent(android.view.MotionEvent e){float x=e.getX(),y=e.getY();if(e.getAction()==MotionEvent.ACTION_DOWN||e.getAction()==MotionEvent.ACTION_MOVE){float dx=x-getWidth()/2f,dy=y-getHeight()/2f,len=(float)Math.hypot(dx,dy),max=getWidth()*.38f,k=len>max?max/len:1;knobX=getWidth()/2f+dx*k;knobY=getHeight()/2f+dy*k;angle=(float)Math.atan2(dy,dx);active=true;invalidate();return true;}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){active=false;invalidate();return true;}return true;}
+        public boolean onTouchEvent(android.view.MotionEvent e){float x=e.getX(),y=e.getY();if(e.getAction()==MotionEvent.ACTION_DOWN||e.getAction()==MotionEvent.ACTION_MOVE){float dx=x-getWidth()/2f,dy=y-getHeight()/2f,len=(float)Math.hypot(dx,dy),max=getWidth()*.38f,k=len>max?max/len:1;knobX=getWidth()/2f+dx*k;knobY=getHeight()/2f+dy*k;targetAngle=(float)Math.atan2(dy,dx);active=true;invalidate();return true;}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){active=false;invalidate();return true;}return true;}
     }
 
     private static class NameTag {final String name;final float x,y;NameTag(String n,float px,float py){name=n;x=px;y=py;}}
@@ -364,7 +365,7 @@ public class NativeGameActivity extends Activity {
             for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;String oid=o.optString("id");String playerName=o.optString("name",o.optString("username","Player"));if(playerName==null||playerName.trim().isEmpty())playerName="Player";int playerScore=o.optInt("score");leaderboardEntries.add(new ScoreEntry(playerName,playerScore));float ox=(float)o.optDouble("x"),oy=(float)o.optDouble("y");nameTags.add(new NameTag(playerName,ox,oy));int wanted=Math.min(2400,Math.max(12,12+o.optInt("score")/2));ArrayList<float[]> trail=onlineTrails.get(oid);if(trail==null){trail=new ArrayList<>();onlineTrails.put(oid,trail);}advanceTrailOldestFirst(trail,ox,oy,wanted,7.75f);int off=t.size()/2,cnt=trail.size();for(float[] pt:trail){t.add(pt[0]);t.add(pt[1]);}
                 int rgb;try{rgb=Color.parseColor(o.optString("skin","#ffd45a"));}catch(Exception ex){rgb=Color.GREEN;}
                 p.add(ox);p.add(oy);p.add(Color.red(rgb)/255f);p.add(Color.green(rgb)/255f);p.add(Color.blue(rgb)/255f);p.add((float)o.optDouble("angle"));p.add((float)off);p.add((float)cnt);p.add((float)playerScore);
-                if(oid.equals(playerId)){cx=ox;cy=oy;localX=ox;localY=oy;mapX=ox;mapY=oy;cameraHeight=scoreCameraHeight(o.optInt("score"));}else{radar.add(ox);radar.add(oy);mini.add(new float[]{ox,oy,3});}if(oid.equals(playerId)){runOnUiThread(()->{if(miniMap!=null)miniMap.invalidate();});final int sc=o.optInt("score");if(sc>bestScore){bestScore=sc;saveData.edit().putInt("best_score",bestScore).apply();}runOnUiThread(()->scoreView.setText("SCORE  "+sc+"  •  BEST "+bestScore));}
+                if(oid.equals(playerId)){cx=ox;cy=oy;localX=ox;localY=oy;mapX=ox;mapY=oy;angle=(float)o.optDouble("angle",angle);cameraHeight=scoreCameraHeight(o.optInt("score"));}else{radar.add(ox);radar.add(oy);mini.add(new float[]{ox,oy,3});}if(oid.equals(playerId)){runOnUiThread(()->{if(miniMap!=null)miniMap.invalidate();});final int sc=o.optInt("score");if(sc>bestScore){bestScore=sc;saveData.edit().putInt("best_score",bestScore).apply();}runOnUiThread(()->scoreView.setText("SCORE  "+sc+"  •  BEST "+bestScore));}
             }
             showLeaderboard(leaderboardEntries,"ONLINE");
             if(foodsJson!=null)for(int i=0;i<foodsJson.length();i++){JSONObject o=foodsJson.optJSONObject(i);if(o==null)continue;float fx=(float)o.optDouble("x"),fy=(float)o.optDouble("y"),fr=(float)o.optDouble("r",9);int foodValue=o.optInt("value",0),shownMultiplier=foodValue>=100?9:foodValue>=25?5:Math.max(1,o.optInt("multiplier",1));if(foodValue>0)fr=Math.max(fr,10+Math.min(24,foodValue*.08f));int rgb;try{rgb=Color.parseColor(o.optString("color","#ff9b4a"));}catch(Exception ex){rgb=Color.YELLOW;}f.add(fx);f.add(fy);f.add(fr);f.add(Color.red(rgb)/255f);f.add(Color.green(rgb)/255f);f.add(Color.blue(rgb)/255f);f.add(0f);f.add((float)shownMultiplier);mini.add(new float[]{fx,fy,0});}
@@ -395,11 +396,11 @@ public class NativeGameActivity extends Activity {
     private float scoreCameraHeight(int score){return 420.0f+1100.0f*scoreGrowth(score);}
     private void offlineTick(){
         if(offlineDead)return;
-        float speed=boost?8.5f:4.4f;if("ROTATE".equals(selectedMode))angle+=0.055f;
-        localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
+        float turn=(float)Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle));angle+=Math.max(-0.475f,Math.min(0.475f,turn));
+        float speed=boost?13.75f:7.75f;localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
         if("PORTAL".equals(selectedMode)&&portalCooldown<=0){if(Math.hypot(localX-5200,localY-5200)<70){localX=28400;localY=28400;portalCooldown=30;}else if(Math.hypot(localX-28400,localY-28400)<70){localX=5200;localY=5200;portalCooldown=30;}}if(portalCooldown>0)portalCooldown--;
         localX=Math.max(80,Math.min(33520,localX));localY=Math.max(80,Math.min(33520,localY));mapX=localX;mapY=localY;if(miniMap!=null)miniMap.invalidate();
-        localLength=Math.min(2400,Math.max(90,90+localScore/2));advanceTrailNewestFirst(localTrail,localX,localY,localLength,5.5f);
+        localLength=Math.min(2400,Math.max(12,12+localScore/2));advanceTrailNewestFirst(localTrail,localX,localY,localLength,7.75f);
         for(int i=localFoods.size()-1;i>=0;i--){float[] food=localFoods.get(i);if(Math.hypot(localX-food[0],localY-food[1])<27+food[2]*.35f){localFoods.remove(i);int value=Math.round(10f*food[6]);localScore+=value;nativeFoodEaten(food[0],food[1],value);spawnFood();}}
         for(int bi=offlineBots.size()-1;bi>=0;bi--){Bot bot=offlineBots.get(bi);tickBot(bot);if(botTouchesPlayerTrail(bot)){spawnDonutDrop(bot.trail,bot.x,bot.y,bot.score);offlineBots.remove(bi);offlineBots.add(new Bot(2500+random.nextFloat()*28600,2500+random.nextFloat()*28600,random.nextFloat()*6.28318f,3.7f+random.nextFloat(),bot.color));}}
         for(Bot bot:offlineBots){if(playerTouchesBotTrail(bot)){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));break;}}
@@ -417,9 +418,10 @@ public class NativeGameActivity extends Activity {
     private void spawnDonutDrop(ArrayList<float[]> body,float x,float y,int score){int count=Math.max(4,body==null?4:body.size()/12);int total=Math.max(0,score),each=total/count,extra=total%count;for(int i=0;i<count;i++){float[] point=(body!=null&&!body.isEmpty())?body.get(Math.min(body.size()-1,(int)((long)i*body.size()/count))):new float[]{x,y};float a=(float)(i*2.3999632),d=5+(i%5)*3;int points=each+(i<extra?1:0);float multiplier=Math.max(1,points/10f);float radius=10f+Math.min(20,points/10)*1.7f;localFoods.add(new float[]{Math.max(100,Math.min(33500,point[0]+(float)Math.cos(a)*d)),Math.max(100,Math.min(33500,point[1]+(float)Math.sin(a)*d)),radius,1f,.62f,.18f,multiplier});}}
     private float pointSegmentDistanceSq(float px,float py,float ax,float ay,float bx,float by){float vx=bx-ax,vy=by-ay,wx=px-ax,wy=py-ay,len=vx*vx+vy*vy,t=len==0?0:Math.max(0,Math.min(1,(wx*vx+wy*vy)/len));float dx=px-(ax+t*vx),dy=py-(ay+t*vy);return dx*dx+dy*dy;}
     private boolean touchesTrail(float x,float y,ArrayList<float[]> trail,int start,float radius){float limit=radius*radius;for(int i=Math.max(0,start);i<trail.size();i++){float[] a=trail.get(i),b=trail.get(Math.min(trail.size()-1,i+1));if(pointSegmentDistanceSq(x,y,a[0],a[1],b[0],b[1])<=limit)return true;}return false;}
-    private float bodyCollisionRadius(int length){return 26f+(float)Math.sqrt(Math.max(0,length-12))*1.8f;}
-    private boolean botTouchesPlayerTrail(Bot b){return Math.hypot(b.x-localX,b.y-localY)<bodyCollisionRadius(localLength)+bodyCollisionRadius(b.length)||touchesTrail(b.x,b.y,localTrail,3,bodyCollisionRadius(localLength));}
-    private boolean playerTouchesBotTrail(Bot b){return Math.hypot(b.x-localX,b.y-localY)<bodyCollisionRadius(localLength)+bodyCollisionRadius(b.length)||touchesTrail(localX,localY,b.trail,2,bodyCollisionRadius(b.length));}
+    private float bodyRadiusForScore(int score){return 14f+110f*scoreGrowth(score);}
+    private float headRadiusForScore(int score){return 28f+150f*scoreGrowth(score);}
+    private boolean botTouchesPlayerTrail(Bot b){float headSum=headRadiusForScore(b.score)+headRadiusForScore(localScore);return Math.hypot(b.x-localX,b.y-localY)<headSum||touchesTrail(b.x,b.y,localTrail,0,headRadiusForScore(b.score)+bodyRadiusForScore(localScore));}
+    private boolean playerTouchesBotTrail(Bot b){float headSum=headRadiusForScore(localScore)+headRadiusForScore(b.score);return Math.hypot(b.x-localX,b.y-localY)<headSum||touchesTrail(localX,localY,b.trail,0,headRadiusForScore(localScore)+bodyRadiusForScore(b.score));}
     private void tickBot(Bot b){
         float best=Float.MAX_VALUE,tx=b.x+(float)Math.cos(b.angle)*500,ty=b.y+(float)Math.sin(b.angle)*500;
         for(float[] food:localFoods){float dx=food[0]-b.x,dy=food[1]-b.y,d=dx*dx+dy*dy;if(d<best){best=d;tx=food[0];ty=food[1];}}
@@ -428,10 +430,10 @@ public class NativeGameActivity extends Activity {
         float nearest=(float)Math.hypot(localX-b.x,localY-b.y);if(nearest<180){float away=(float)Math.atan2(b.y-localY,b.x-localX);turn+=(float)Math.atan2(Math.sin(away-b.angle),Math.cos(away-b.angle))*1.3f;}
         for(Bot other:offlineBots)if(other!=b){float d=(float)Math.hypot(other.x-b.x,other.y-b.y);if(d<100){float away=(float)Math.atan2(b.y-other.y,b.x-other.x);turn+=(float)Math.atan2(Math.sin(away-b.angle),Math.cos(away-b.angle))*.7f;}}
         b.angle+=Math.max(-.16f,Math.min(.16f,turn))*.55f;b.x+=Math.cos(b.angle)*b.speed;b.y+=Math.sin(b.angle)*b.speed;b.x=Math.max(80,Math.min(33520,b.x));b.y=Math.max(80,Math.min(33520,b.y));
-        b.trail.add(0,new float[]{b.x,b.y});b.length=Math.max(18,18+b.score/2);while(b.trail.size()>b.length)b.trail.remove(b.trail.size()-1);
+        b.length=Math.min(2400,Math.max(12,12+b.score/2));advanceTrailNewestFirst(b.trail,b.x,b.y,b.length,7.75f);
         for(int i=localFoods.size()-1;i>=0;i--){float[] food=localFoods.get(i);if(Math.hypot(b.x-food[0],b.y-food[1])<25){localFoods.remove(i);b.score+=(int)(10*food[6]);spawnFood();break;}}
     }
-    private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+angle+",\"boost\":"+boost+",\"skin\":\""+selectedSkin+"\"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
+    private final Runnable sendLoop=new Runnable(){public void run(){if(!running||!playing)return;if("ROTATE".equals(selectedMode))targetAngle+=0.055f;if(online){try{if(socket!=null&&socket.isOpen())socket.send("{\"angle\":"+targetAngle+",\"boost\":"+boost+",\"skin\":\""+selectedSkin+"\"}");}catch(Exception ignored){}}else offlineTick();handler.postDelayed(this,50);}};
     @Override protected void onDestroy(){running=false;playing=false;handler.removeCallbacks(sendLoop);stopGameMusic();if(socket!=null)socket.close();super.onDestroy();}
     
     @Override public void onBackPressed(){if(customGLView!=null){customGLView.onPause();customGLView=null;showMenu();}else if(playing)showMenu();else super.onBackPressed();}
