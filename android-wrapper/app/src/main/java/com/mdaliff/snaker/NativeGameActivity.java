@@ -402,7 +402,8 @@ public class NativeGameActivity extends Activity {
         if("PORTAL".equals(selectedMode)&&portalCooldown<=0){if(Math.hypot(localX-5200,localY-5200)<70){localX=28400;localY=28400;portalCooldown=30;}else if(Math.hypot(localX-28400,localY-28400)<70){localX=5200;localY=5200;portalCooldown=30;}}if(portalCooldown>0)portalCooldown--;
         localX=Math.max(80,Math.min(33520,localX));localY=Math.max(80,Math.min(33520,localY));mapX=localX;mapY=localY;if(miniMap!=null)miniMap.invalidate();
         localLength=Math.min(2400,Math.max(12,12+localScore/2));advanceTrailNewestFirst(localTrail,localX,localY,localLength,7.75f);
-        for(int i=localFoods.size()-1;i>=0;i--){float[] food=localFoods.get(i);if(Math.hypot(localX-food[0],localY-food[1])<27+food[2]*.35f){localFoods.remove(i);int value=Math.round(10f*food[6]);localScore+=value;nativeFoodEaten(food[0],food[1],value);spawnFood();}}
+        if(playerTouchesOwnTrail()){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • HIT YOUR BODY"));return;}
+        for(int i=localFoods.size()-1;i>=0;i++){float[] food=localFoods.get(i);if(Math.hypot(localX-food[0],localY-food[1])<27+food[2]*.35f){localFoods.remove(i);int value=Math.round(10f*food[6]);localScore+=value;nativeFoodEaten(food[0],food[1],value);spawnFood();}}
         for(Bot bot:offlineBots)tickBot(bot);
         for(Bot bot:offlineBots){if(playerTouchesBotTrail(bot)){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));break;}}
         if(!offlineDead)for(int bi=offlineBots.size()-1;bi>=0;bi--){Bot bot=offlineBots.get(bi);if(botTouchesPlayerTrail(bot)){spawnDonutDrop(bot.trail,bot.x,bot.y,bot.score);offlineBots.remove(bi);offlineBots.add(new Bot(2500+random.nextFloat()*28600,2500+random.nextFloat()*28600,random.nextFloat()*6.28318f,3.7f+random.nextFloat(),bot.color));}}
@@ -422,6 +423,7 @@ public class NativeGameActivity extends Activity {
     private boolean touchesTrail(float x,float y,ArrayList<float[]> trail,int start,float radius){float limit=radius*radius;for(int i=Math.max(0,start);i<trail.size();i++){float[] a=trail.get(i),b=trail.get(Math.min(trail.size()-1,i+1));if(pointSegmentDistanceSq(x,y,a[0],a[1],b[0],b[1])<=limit)return true;}return false;}
     private float bodyRadiusForScore(int score){return 14f+110f*scoreGrowth(score);}
     private float headRadiusForScore(int score){return 28f+150f*scoreGrowth(score);}
+    private boolean playerTouchesOwnTrail(){float radius=headRadiusForScore(localScore)+bodyRadiusForScore(localScore);int skip=(int)Math.ceil(radius/7.75f)+2;return touchesTrail(localX,localY,localTrail,skip,radius);}
     private boolean botTouchesPlayerTrail(Bot b){float headSum=headRadiusForScore(b.score)+headRadiusForScore(localScore);return Math.hypot(b.x-localX,b.y-localY)<headSum||touchesTrail(b.x,b.y,localTrail,0,headRadiusForScore(b.score)+bodyRadiusForScore(localScore));}
     private boolean playerTouchesBotTrail(Bot b){float headSum=headRadiusForScore(localScore)+headRadiusForScore(b.score);return Math.hypot(b.x-localX,b.y-localY)<headSum||touchesTrail(localX,localY,b.trail,0,headRadiusForScore(localScore)+bodyRadiusForScore(b.score));}
     private void tickBot(Bot b){
