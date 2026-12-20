@@ -350,7 +350,7 @@ public class NativeGameActivity extends Activity {
                 public void onMessage(String m){handleMessage(m);}
                 public void onClose(int c,String r,boolean remote){runOnUiThread(()->{if(playing)status.setText("DISCONNECTED");});}
                 public void onError(Exception e){runOnUiThread(()->{if(playing)status.setText("CONNECTION ERROR");});}
-            };socket.connect();
+            };socket.addHeader("X-Snaker-Client","android");socket.connect();
         }catch(Exception e){status.setText("CONNECTION FAILED");}
     }
     private void handleMessage(String raw){
