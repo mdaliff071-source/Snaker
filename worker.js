@@ -5,7 +5,7 @@ function spawn(){const a=Math.random()*Math.PI*2,d=Math.random()*R*.7;return{x:W
 function spawnMagnet(){const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*(R-100);return{x:W/2+Math.cos(a)*d,y:H/2+Math.sin(a)*d};}
 function mapFood(){let f;do{f=food();}while((f.x-W/2)**2+(f.y-H/2)**2<760*760);return f;}
 function pointSegmentDistanceSq(px,py,ax,ay,bx,by){const vx=bx-ax,vy=by-ay,wx=px-ax,wy=py-ay,len=vx*vx+vy*vy,t=len?Math.max(0,Math.min(1,(wx*vx+wy*vy)/len)):0,dx=px-(ax+t*vx),dy=py-(ay+t*vy);return dx*dx+dy*dy;}
-function advanceTrail(trail,x,y,maxPoints,spacing){if(!trail.length){trail.push([x,y]);return;}const prev=trail[0],dx=x-prev[0],dy=y-prev[1],steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/spacing));for(let k=1;k<=steps;k++){const f=k/steps;trail.unshift([prev[0]+dx*f,prev[1]+dy*f]);}while(trail.length>maxPoints)trail.pop();}
+function advanceTrail(trail,x,y,maxPoints,spacing){if(!trail.length){trail.push([x,y]);return;}const prev=trail[0],dx=x-prev[0],dy=y-prev[1],steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/spacing));for(let k=1;k<=steps;k++){const f=k/steps;trail.unshift([prev[0]+dx*f,prev[1]+dy*f]);}while(trail.length>maxPoints)trail.pop();if(trail.length>=2&&trail.length<maxPoints){const tail=trail[trail.length-1],near=trail[trail.length-2],tx0=tail[0],ty0=tail[1],vx=tail[0]-near[0],vy=tail[1]-near[1],len=Math.hypot(vx,vy);if(len>.001){const ux=vx/len,uy=vy/len;let tx=tx0,ty=ty0;while(trail.length<maxPoints){tx+=ux*spacing;ty+=uy*spacing;trail.push([tx,ty]);}}}}
 function scoreGrowth(score){return 1-Math.exp(-Math.max(0,score)/50000);}
 function bodyRadius(score){return 14+110*scoreGrowth(score);}
 function headRadius(score){return 28+150*scoreGrowth(score);}
