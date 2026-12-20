@@ -19,7 +19,7 @@ export class GameRoom{
  async fetch(request){const url=new URL(request.url),p=player(url.searchParams.get("name"),url.searchParams.get("skin")),pair=new WebSocketPair(),client=pair[0],server=pair[1];server.accept();this.clients.set(p.id,{socket:server,player:p});server.send(JSON.stringify({type:"welcome",id:p.id}));server.addEventListener("message",e=>this.message(p.id,e.data));server.addEventListener("close",()=>{this.clients.delete(p.id);this.broadcast();});server.addEventListener("error",()=>{this.clients.delete(p.id);this.broadcast();});this.broadcast();return new Response(null,{status:101,webSocket:client});}
  message(id,raw){const item=this.clients.get(id);if(!item)return;let data;try{data=JSON.parse(String(raw));}catch{return;}const p=item.player;if(Number.isFinite(Number(data.angle)))p.targetAngle=Number(data.angle);p.boost=!!data.boost;if(/^#[0-9a-f]{6}$/i.test(data.skin||""))p.skin=data.skin;
   const now=Date.now(),dt=Math.min(.1,Math.max(.01,(now-(p.lastUpdate||now))/1000));p.lastUpdate=now;
-  const turn=Math.atan2(Math.sin(p.targetAngle-p.angle),Math.cos(p.targetAngle-p.angle));p.angle+=Math.max(-9.5*dt,Math.min(9.5*dt,turn));
+  const turn=Math.atan2(Math.sin(p.targetAngle-p.angle),Math.cos(p.targetAngle-p.angle));p.angle+=Math.max(-14.5*dt,Math.min(14.5*dt,turn));
   const speed=p.boost?275:155;p.x+=Math.cos(p.angle)*speed*dt;p.y+=Math.sin(p.angle)*speed*dt;
   const dx=p.x-W/2,dy=p.y-H/2,d=Math.hypot(dx,dy);if(d>R-20){p.x=W/2+dx/d*(R-20);p.y=H/2+dy/d*(R-20);p.angle=Math.atan2(-dy,-dx);p.targetAngle=p.angle;}
   const ownSkip=Math.ceil((headRadius(p.score)+bodyRadius(p.score))/7.75)+2;let hit=touchesTrail(p.x,p.y,p.trail,ownSkip,headRadius(p.score)+bodyRadius(p.score));
