@@ -383,7 +383,7 @@ public class NativeGameActivity extends Activity {
         int steps=Math.max(1,(int)Math.ceil(Math.hypot(dx,dy)/spacing));
         for(int k=1;k<=steps;k++){float f=(float)k/steps;trail.add(0,new float[]{prev[0]+dx*f,prev[1]+dy*f});}
         while(trail.size()>maxPoints)trail.remove(trail.size()-1);
-        if(trail.size()>=2&&trail.size()<maxPoints){float[] tail=trail.get(trail.size()-1),near=trail.get(trail.size()-2);float dx=tail[0]-near[0],dy=tail[1]-near[1],len=(float)Math.hypot(dx,dy);if(len>0.001f){float ux=dx/len,uy=dy/len,tx=tail[0],ty=tail[1];while(trail.size()<maxPoints){tx+=ux*spacing;ty+=uy*spacing;trail.add(new float[]{tx,ty});}}}
+        if(trail.size()>=2&&trail.size()<maxPoints){float[] tail=trail.get(trail.size()-1),near=trail.get(trail.size()-2);float tailDx=tail[0]-near[0],tailDy=tail[1]-near[1],len=(float)Math.hypot(tailDx,tailDy);if(len>0.001f){float ux=tailDx/len,uy=tailDy/len,tx=tail[0],ty=tail[1];while(trail.size()<maxPoints){tx+=ux*spacing;ty+=uy*spacing;trail.add(new float[]{tx,ty});}}}
     }
     private void advanceTrailOldestFirst(ArrayList<float[]> trail,float x,float y,int maxPoints,float spacing){
         if(trail.isEmpty()){trail.add(new float[]{x,y});return;}
