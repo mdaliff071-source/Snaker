@@ -147,7 +147,7 @@ public class NativeGameActivity extends Activity {
             progress.setProgress(value[0]);
             percent.setText(value[0]+"%");
             if(value[0]<100){handler.postDelayed(tick[0],42);}
-            else{state.setText("ARENA READY");handler.postDelayed(this::showMenu,180);}
+            else{state.setText("ARENA READY");logoPulse.cancel();logoPulseY.cancel();splash.animate().alpha(0f).setDuration(180).withEndAction(this::showMenu).start();}
         };
         handler.postDelayed(tick[0],90);
     }
@@ -164,6 +164,7 @@ public class NativeGameActivity extends Activity {
     private Button button(String label,int color){
         Button b=new Button(this);b.setText(label);b.setTextColor(Color.WHITE);b.setTextSize(14);
         b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        if(android.os.Build.VERSION.SDK_INT>=21)b.setElevation(dp(5));
         GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{color,0xff1765a5});
         bg.setCornerRadius(dp(14));b.setBackground(bg);return b;
     }
@@ -175,6 +176,7 @@ public class NativeGameActivity extends Activity {
         FrameLayout menuRoot=new FrameLayout(this);
         menuRoot.setBackgroundColor(0xff071329);
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+        if(android.os.Build.VERSION.SDK_INT>=21)card.setElevation(dp(12));
         card.setPadding(dp(24),dp(22),dp(24),dp(22));card.setBackground(panel(0xff163452,0xff3679b6));
         TextView title=text("SNAKER",34,Color.WHITE,true);title.setGravity(Gravity.CENTER);
         TextView subtitle=text("MULTIPLAYER ARENA",11,0xff77dfff,true);subtitle.setGravity(Gravity.CENTER);
