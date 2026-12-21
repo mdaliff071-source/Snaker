@@ -122,7 +122,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  float sx=floorf(left/100.0f)*100.0f,sy=floorf(top/100.0f)*100.0f;
  for(float x=sx;x<=right;x+=100){grid.push_back(x);grid.push_back(top);grid.push_back(x);grid.push_back(bottom);}
  for(float y=sy;y<=bottom;y+=100){grid.push_back(left);grid.push_back(y);grid.push_back(right);grid.push_back(y);}
- draw(grid,GL_LINES,.035f,.12f,.24f);
+ float gridPulse=0.82f+0.18f*sinf(animationTime*0.7f);draw(grid,GL_LINES,.028f*gridPulse,.105f*gridPulse,.22f*gridPulse);
  // Arena map: glowing world boundary and four landmark rings.
  std::vector<float> border={0,0,arenaSize,0,arenaSize,0,arenaSize,arenaSize,arenaSize,arenaSize,0,arenaSize,0,arenaSize,0,0};
  draw(border,GL_LINES,.08f,.72f,1.0f);
@@ -133,7 +133,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
    draw(circle(lx,ly,92.0f),GL_LINE_LOOP,.025f,.18f,.34f);
  }
  std::vector<float> stars;for(int i=0;i<55;i++){float x=cameraX+fmodf((float)(i*173+37),hw*1.8f)-hw*.9f;float y=cameraY+fmodf((float)(i*293+91),hh*1.8f)-hh*.9f;stars.push_back(x);stars.push_back(y);}
- draw(stars,GL_POINTS,.22f,.58f,.85f);
+ for(size_t si=0;si+1<stars.size();si+=2){float twinkle=.48f+.42f*(.5f+.5f*sinf(animationTime*2.2f+(float)si*1.71f));std::vector<float> star={stars[si],stars[si+1]};draw(star,GL_POINTS,.18f*twinkle,.48f*twinkle,.82f*twinkle,.35f+.55f*twinkle);}
  // Smooth boost particles are emitted behind the local player and fade naturally.
  float localAngle=0.0f,bestDist=1.0e30f;
  for(size_t i=0;i+8<p.size();i+=9){float dx=p[i]-cameraX,dy=p[i+1]-cameraY,d=dx*dx+dy*dy;if(d<bestDist){bestDist=d;localAngle=p[i+5];}}
@@ -165,6 +165,6 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
   if(headTex){static const float headPalette[8][3]={{1,1,1},{.55f,.88f,1},{.78f,.62f,1},{1,.66f,.42f},{1,.55f,.78f},{.95f,.92f,.58f},{.68f,1,.65f},{.95f,.72f,.95f}};int hs=headStyle.load()%8;drawTextured(q,{1,0,0,0,0,1,1,1},GL_TRIANGLE_FAN,headTex,1.0f,1.0f,1.0f);}else{draw(circle(x,y,rad*1.08f),GL_TRIANGLE_FAN,.04f,.36f,.92f);draw(circle(x,y,rad*.91f),GL_TRIANGLE_FAN,.10f,.72f,1.0f);draw(circle(x+cs*rad*.18f-sn*rad*.34f,y+sn*rad*.18f+cs*rad*.34f,rad*.61f),GL_TRIANGLE_FAN,r,g,b);float ex=x+cs*rad*.30f,ey=y+sn*rad*.30f;draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);}
  }
  // Food, unopened crates and magnets share an 8-float world-object record.
- for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}float pulse=1.0f+0.08f*sinf(animationTime*5.2f+x*.013f+y*.009f);draw(circle(x,y,r*1.55f*pulse),GL_TRIANGLE_FAN,cr*.35f,cg*.35f,cb*.35f);drawSpaceFood(x,y,r*1.18f,cr,cg,cb,pulse);int mult=std::max(1,std::min(9,(int)f[i+7]));drawFoodDigit(x-3.5f,y-r-17.0f,mult,1.0f+mult*.08f);}
+ for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}float pulse=1.0f+0.08f*sinf(animationTime*5.2f+x*.013f+y*.009f);draw(circle(x+r*.10f,y+r*.24f,r*1.48f*pulse),GL_TRIANGLE_FAN,.005f,.012f,.028f,.34f);draw(circle(x,y,r*1.55f*pulse),GL_TRIANGLE_FAN,cr*.35f,cg*.35f,cb*.35f,.34f+.10f*sinf(animationTime*3.0f+x*.01f));drawSpaceFood(x,y,r*1.18f,cr,cg,cb,pulse);draw(circle(x-r*.28f,y-r*.30f,r*.12f),GL_TRIANGLE_FAN,1.0f,1.0f,1.0f,.48f);int mult=std::max(1,std::min(9,(int)f[i+7]));drawFoodDigit(x-3.5f,y-r-17.0f,mult,1.0f+mult*.08f);}
  for(const auto& q:boostParticles){float k=std::max(0.0f,q.life/q.maxLife),r=q.size*(.35f+.65f*k);std::vector<float> streak={q.x-q.vx*2.2f,q.y-q.vy*2.2f,q.x,q.y};draw(streak,GL_LINES,.18f,.72f,1.0f,.34f*k);draw(circle(q.x,q.y,r*2.2f),GL_TRIANGLE_FAN,.04f,.34f,.95f,.16f*k);draw(circle(q.x,q.y,r*1.25f),GL_TRIANGLE_FAN,.12f,.70f,1.0f,.48f*k);draw(circle(q.x,q.y,r*.48f),GL_TRIANGLE_FAN,.82f,.96f,1.0f,.90f*k);}
 }
