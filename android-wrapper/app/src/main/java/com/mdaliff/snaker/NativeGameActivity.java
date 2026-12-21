@@ -397,7 +397,7 @@ public class NativeGameActivity extends Activity {
     private float scoreCameraHeight(int score){return 420.0f+1100.0f*scoreGrowth(score);}
     private void offlineTick(){
         if(offlineDead)return;
-        float turn=(float)Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle));angle+=Math.max(-0.24f,Math.min(0.24f,turn));
+        float turn=(float)Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle));float turnLimit=0.24f*(1.0f-0.55f*scoreGrowth(localScore));angle+=Math.max(-turnLimit,Math.min(turnLimit,turn));
         float speed=boost?13.75f:7.75f;localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
         if("PORTAL".equals(selectedMode)&&portalCooldown<=0){if(Math.hypot(localX-5200,localY-5200)<70){localX=28400;localY=28400;portalCooldown=30;}else if(Math.hypot(localX-28400,localY-28400)<70){localX=5200;localY=5200;portalCooldown=30;}}if(portalCooldown>0)portalCooldown--;
         float edgeDx=localX-16800f,edgeDy=localY-16800f,edgeDist=(float)Math.hypot(edgeDx,edgeDy);if(edgeDist>16780f){localX=16800f+edgeDx/edgeDist*16780f;localY=16800f+edgeDy/edgeDist*16780f;angle=(float)Math.atan2(-edgeDy,-edgeDx);targetAngle=angle;}mapX=localX;mapY=localY;if(miniMap!=null)miniMap.invalidate();
@@ -428,7 +428,7 @@ public class NativeGameActivity extends Activity {
     private boolean touchesTrail(float x,float y,ArrayList<float[]> trail,int start,float radius){float limit=radius*radius;for(int i=Math.max(0,start);i<trail.size();i++){float[] a=trail.get(i),b=trail.get(Math.min(trail.size()-1,i+1));if(pointSegmentDistanceSq(x,y,a[0],a[1],b[0],b[1])<=limit)return true;}return false;}
     private float bodyRadiusForScore(int score){return 14f+110f*scoreGrowth(score);}
     private float headRadiusForScore(int score){return 28f+150f*scoreGrowth(score);}
-    private boolean playerTouchesOwnTrail(){float radius=headRadiusForScore(localScore)+bodyRadiusForScore(localScore);int skip=(int)Math.ceil((radius*2.5f)/7.75f)+4;return touchesTrail(localX,localY,localTrail,skip,radius);}
+    private boolean playerTouchesOwnTrail(){float radius=(headRadiusForScore(localScore)+bodyRadiusForScore(localScore))*0.82f;int skip=(int)Math.ceil((radius*2.8f+7.75f*4.0f)/7.75f)+6;return touchesTrail(localX,localY,localTrail,skip,radius);}
     private boolean botTouchesPlayerTrail(Bot b){float headSum=headRadiusForScore(b.score)+headRadiusForScore(localScore);return Math.hypot(b.x-localX,b.y-localY)<headSum||touchesTrail(b.x,b.y,localTrail,0,headRadiusForScore(b.score)+bodyRadiusForScore(localScore));}
     private boolean playerTouchesBotTrail(Bot b){float headSum=headRadiusForScore(localScore)+headRadiusForScore(b.score);return Math.hypot(b.x-localX,b.y-localY)<headSum||touchesTrail(localX,localY,b.trail,0,headRadiusForScore(localScore)+bodyRadiusForScore(b.score));}
     private void tickBot(Bot b){
