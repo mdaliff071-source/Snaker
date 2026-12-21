@@ -397,7 +397,7 @@ public class NativeGameActivity extends Activity {
     private float scoreCameraHeight(int score){return 420.0f+1100.0f*scoreGrowth(score);}
     private void offlineTick(){
         if(offlineDead)return;
-        float turn=(float)Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle));float turnLimit=0.24f*(1.0f-0.55f*scoreGrowth(localScore));angle+=Math.max(-turnLimit,Math.min(turnLimit,turn));
+        float turn=(float)Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle));float bodyScale=(bodyRadiusForScore(localScore)-14f)/110f;float turnLimit=0.24f*(1.0f-0.75f*bodyScale);angle+=Math.max(-turnLimit,Math.min(turnLimit,turn));
         float speed=boost?13.75f:7.75f;localX+=Math.cos(angle)*speed;localY+=Math.sin(angle)*speed;
         if("PORTAL".equals(selectedMode)&&portalCooldown<=0){if(Math.hypot(localX-5200,localY-5200)<70){localX=28400;localY=28400;portalCooldown=30;}else if(Math.hypot(localX-28400,localY-28400)<70){localX=5200;localY=5200;portalCooldown=30;}}if(portalCooldown>0)portalCooldown--;
         float edgeDx=localX-16800f,edgeDy=localY-16800f,edgeDist=(float)Math.hypot(edgeDx,edgeDy);if(edgeDist>16780f){localX=16800f+edgeDx/edgeDist*16780f;localY=16800f+edgeDy/edgeDist*16780f;angle=(float)Math.atan2(-edgeDy,-edgeDx);targetAngle=angle;}mapX=localX;mapY=localY;if(miniMap!=null)miniMap.invalidate();
