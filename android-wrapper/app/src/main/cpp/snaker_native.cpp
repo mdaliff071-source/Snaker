@@ -10,7 +10,8 @@
 
 static std::mutex dataMutex;
 static std::vector<float> players,trails,foods;
-static float camX=16800,camY=16800,camHeight=850,renderHeight=850;
+static float camX=16800,camY=16800,camHeight=850,renderHeight=850,worldSize=33600,renderCamX=16800,renderCamY=16800;
+static bool cameraInitialized=false;
 static GLuint program=0,headTex=0,bodyTex=0,bgTex=0;
 static GLint colorLoc=-1,viewLoc=-1,useTexLoc=-1,timeLoc=-1;
 static std::atomic<bool> boostActive(false);
@@ -103,8 +104,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nat
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetBackground(JNIEnv* env,jclass,jintArray px,jint w,jint h){if(bgTex)glDeleteTextures(1,&bgTex);bgTex=makeTexture(env,px,w,h);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetTextures(JNIEnv* env,jclass,jintArray h,jint hw,jint hh,jintArray b,jint bw,jint bh){initGL();if(headTex)glDeleteTextures(1,&headTex);if(bodyTex)glDeleteTextures(1,&bodyTex);headTex=makeTexture(env,h,hw,hh);bodyTex=makeTexture(env,b,bw,bh);}
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeSetHeadTexture(JNIEnv* env,jclass,jintArray px,jint w,jint h){initGL();if(headTex)glDeleteTextures(1,&headTex);headTex=makeTexture(env,px,w,h);}
-extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetWorld(JNIEnv* env,jobject,jfloatArray p,jfloatArray t,jfloatArray f,jfloat cx,jfloat cy,jfloat cameraHeight,jfloat){
- std::lock_guard<std::mutex> lock(dataMutex);auto cp=[&](jfloatArray a,std::vector<float>& o){jsize n=a?env->GetArrayLength(a):0;o.resize(n);if(n)env->GetFloatArrayRegion(a,0,n,o.data());};cp(p,players);cp(t,trails);cp(f,foods);camX=cx;camY=cy;camHeight=std::max(140.0f,std::min(2400.0f,cameraHeight));
+extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_NativeGameActivity_nativeSetWorld(JNIEnv* env,jobject,jfloatArray p,jfloatArray t,jfloatArray f,jfloat cx,jfloat cy,jfloat cameraHeight,jfloat newWorldSize){
+ std::lock_guard<std::mutex> lock(dataMutex);auto cp=[&](jfloatArray a,std::vector<float>& o){jsize n=a?env->GetArrayLength(a):0;o.resize(n);if(n)env->GetFloatArrayRegion(a,0,n,o.data());};cp(p,players);cp(t,trails);cp(f,foods);camX=cx;camY=cy;camHeight=std::max(140.0f,std::min(2400.0f,cameraHeight));worldSize=std::max(1000.0f,newWorldSize);
 }
 static void drawFoodDigit(float x,float y,int digit,float scale){
  static const int segs[10][7]={{1,1,1,1,1,1,0},{0,1,1,0,0,0,0},{1,1,0,1,1,0,1},{1,1,1,1,0,0,1},{0,1,1,0,0,1,1},{1,0,1,1,0,1,1},{1,0,1,1,1,1,1},{1,1,1,0,0,0,0},{1,1,1,1,1,1,1},{1,1,1,1,0,1,1}};
@@ -113,7 +114,7 @@ static void drawFoodDigit(float x,float y,int digit,float scale){
 }
 extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeRender(JNIEnv*,jobject,jint w,jint h){
  initGL();glViewport(0,0,w,h);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glClearColor(.012f,.035f,.105f,1);glClear(GL_COLOR_BUFFER_BIT);animationTime+=1.0f/60.0f;
- float aspect=(float)w/std::max(1,h),hh=850,hw=hh*aspect,cameraX=16800,cameraY=16800;std::vector<float> p,t,f;{std::lock_guard<std::mutex> lock(dataMutex);p=players;t=trails;f=foods;cameraX=camX;cameraY=camY;renderHeight+=(camHeight-renderHeight)*0.06f;hh=renderHeight;hw=hh*aspect;}
+ float aspect=(float)w/std::max(1,h),hh=850,hw=hh*aspect,cameraX=16800,cameraY=16800,arenaSize=33600;std::vector<float> p,t,f;{std::lock_guard<std::mutex> lock(dataMutex);p=players;t=trails;f=foods;cameraX=camX;cameraY=camY;arenaSize=worldSize;renderHeight+=(camHeight-renderHeight)*0.06f;hh=renderHeight;hw=hh*aspect;}if(!cameraInitialized){renderCamX=cameraX;renderCamY=cameraY;cameraInitialized=true;}renderCamX+=(cameraX-renderCamX)*0.24f;renderCamY+=(cameraY-renderCamY)*0.24f;cameraX=renderCamX;cameraY=renderCamY;
  glUseProgram(program);glUniform4f(viewLoc,cameraX,cameraY,hw,hh);
  if(bgTex){std::vector<float> bg={cameraX-hw,cameraY-hh,cameraX+hw,cameraY-hh,cameraX-hw,cameraY+hh,cameraX+hw,cameraY+hh};std::vector<float> uv={0,0,1,0,0,1,1,1};drawTextured(bg,uv,GL_TRIANGLE_STRIP,bgTex,1,1,1);}
  // Neon arena grid and tiny stars, rendered in world space around the camera.
@@ -123,11 +124,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  for(float y=sy;y<=bottom;y+=100){grid.push_back(left);grid.push_back(y);grid.push_back(right);grid.push_back(y);}
  draw(grid,GL_LINES,.035f,.12f,.24f);
  // Arena map: glowing world boundary and four landmark rings.
- std::vector<float> border={0,0,33600,0,33600,0,33600,33600,33600,33600,0,33600,0,33600,0,0};
+ std::vector<float> border={0,0,arenaSize,0,arenaSize,0,arenaSize,arenaSize,arenaSize,arenaSize,0,arenaSize,0,arenaSize,0,0};
  draw(border,GL_LINES,.08f,.72f,1.0f);
  for(int k=0;k<4;k++){
-   float lx=(k==0||k==3)?4200.0f:29400.0f;
-   float ly=(k<2)?4200.0f:29400.0f;
+   float lx=(k==0||k==3)?arenaSize*.125f:arenaSize*.875f;
+   float ly=(k<2)?arenaSize*.125f:arenaSize*.875f;
    draw(circle(lx,ly,150.0f),GL_LINE_LOOP,.04f,.35f,.62f);
    draw(circle(lx,ly,92.0f),GL_LINE_LOOP,.025f,.18f,.34f);
  }
