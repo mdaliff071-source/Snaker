@@ -299,8 +299,8 @@ public class NativeGameActivity extends Activity {
         for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-(float)Math.cos(angle)*i*7.75f,localY-(float)Math.sin(angle)*i*7.75f});
         if(!useOnline){int[] botColors={Color.rgb(255,90,90),Color.rgb(90,190,255),Color.rgb(255,190,60),Color.rgb(190,110,255),Color.rgb(70,230,170)};for(int i=0;i<20;i++)offlineBots.add(createOfflineBot(botColors[i%botColors.length]));}
         for(int i=0;i<650;i++)localFoods.add(createOfflineFood());
-        for(int i=0;i<24;i++)localCrates.add(randomMapPoint(16700f));
-        for(int i=0;i<12;i++)localMagnets.add(randomMapPoint(16700f));
+        for(int i=0;i<24;i++)localCrates.add(randomMapPoint(OFFLINE_WORLD_RADIUS-100f));
+        for(int i=0;i<12;i++)localMagnets.add(randomMapPoint(OFFLINE_WORLD_RADIUS-100f));
         surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);int displayWidth=getResources().getDisplayMetrics().widthPixels;int displayHeight=getResources().getDisplayMetrics().heightPixels;float renderScale=Math.min(1.0f,800.0f/Math.max(displayWidth,displayHeight));surface.getHolder().setFixedSize(Math.max(1,Math.round(displayWidth*renderScale)),Math.max(1,Math.round(displayHeight*renderScale)));gameRenderer=new SnakerRenderer(this);gameRenderer.setSelectedHead(selectedHead);surface.setRenderer(gameRenderer);surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));nameOverlay=new NameOverlay();gameLayer.addView(nameOverlay,new FrameLayout.LayoutParams(-1,-1));
         TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
@@ -408,7 +408,7 @@ public class NativeGameActivity extends Activity {
         for(Bot bot:offlineBots)tickBot(bot);
         for(Bot bot:offlineBots){if(playerTouchesBotTrail(bot)){offlineDead=true;spawnDonutDrop(localTrail,localX,localY,localScore);nativeSetBoost(false);if(status!=null)runOnUiThread(()->status.setText("YOU DIED • FOOD DROPPED"));break;}}
         if(!offlineDead)for(int bi=offlineBots.size()-1;bi>=0;bi--){Bot bot=offlineBots.get(bi);if(botTouchesPlayerTrail(bot)){spawnDonutDrop(bot.trail,bot.x,bot.y,bot.score);offlineBots.remove(bi);offlineBots.add(createOfflineBot(bot.color));}}
-        for(int ci=localCrates.size()-1;ci>=0;ci--){float[] box=localCrates.get(ci);if(Math.hypot(localX-box[0],localY-box[1])<58){localCrates.remove(ci);for(int n=0;n<16&&localFoods.size()<650;n++)localFoods.add(createOfflineFood());localCrates.add(randomMapPoint(16700f));}}
+        for(int ci=localCrates.size()-1;ci>=0;ci--){float[] box=localCrates.get(ci);if(Math.hypot(localX-box[0],localY-box[1])<58){localCrates.remove(ci);for(int n=0;n<16&&localFoods.size()<650;n++)localFoods.add(createOfflineFood());localCrates.add(randomMapPoint(OFFLINE_WORLD_RADIUS-100f));}}
         ArrayList<Float> tr=new ArrayList<>(),pl=new ArrayList<>(),targets=new ArrayList<>();ArrayList<NameTag> nameTags=new ArrayList<>();if(!offlineDead)for(float[] pt:localTrail){tr.add(pt[0]);tr.add(pt[1]);}
         if(!offlineDead){nameTags.add(new NameTag(saveData.getString("player_name","Player"),localX,localY));int skin=Color.parseColor(selectedSkin);pl.add(localX);pl.add(localY);pl.add(Color.red(skin)/255f);pl.add(Color.green(skin)/255f);pl.add(Color.blue(skin)/255f);pl.add(angle);pl.add(0f);pl.add((float)localTrail.size());pl.add((float)localScore);}
         for(Bot bot:offlineBots){nameTags.add(new NameTag("BOT",bot.x,bot.y));int off=tr.size()/2;for(float[] pt:bot.trail){tr.add(pt[0]);tr.add(pt[1]);}pl.add(bot.x);pl.add(bot.y);pl.add(Color.red(bot.color)/255f);pl.add(Color.green(bot.color)/255f);pl.add(Color.blue(bot.color)/255f);pl.add(bot.angle);pl.add((float)off);pl.add((float)bot.trail.size());pl.add((float)bot.score);targets.add(bot.x);targets.add(bot.y);}
