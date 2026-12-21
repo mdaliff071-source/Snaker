@@ -89,7 +89,59 @@ public class NativeGameActivity extends Activity {
         selectedMode=saveData.getString("game_mode","CLASSIC");
         getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);
         getWindow().setFlags(1024,1024);
-        showMenu();
+        showLoadingScreen();
+    }
+
+    // Branded startup screen shown before the main menu.
+    private void showLoadingScreen(){
+        FrameLayout splash=new FrameLayout(this);
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff06101f,0xff102c4c,0xff071329});
+        splash.setBackground(bg);
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER);
+        content.setPadding(dp(30),dp(24),dp(30),dp(24));
+        TextView logo=text("SNAKER",42,Color.WHITE,true);
+        logo.setGravity(Gravity.CENTER);
+        logo.setShadowLayer(dp(18),0,dp(3),0xff24cfff);
+        TextView sub=text("NATIVE MULTIPLAYER ARENA",11,0xff80ddff,true);
+        sub.setGravity(Gravity.CENTER);
+        TextView state=text("PREPARING YOUR ARENA...",12,0xffd0e8ff,true);
+        state.setGravity(Gravity.CENTER);
+        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);progress.setProgress(0);
+        if(android.os.Build.VERSION.SDK_INT>=21){
+            progress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff35d5ff));
+            progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff294866));
+        }
+        progress.setPadding(0,0,0,0);
+        TextView percent=text("0%",12,0xff80ddff,true);
+        percent.setGravity(Gravity.CENTER);
+        TextView footer=text("LOADING GAME • PLEASE WAIT",10,0xff7898b8,false);
+        footer.setGravity(Gravity.CENTER);
+        content.addView(logo,new LinearLayout.LayoutParams(-1,dp(58)));
+        content.addView(sub,new LinearLayout.LayoutParams(-1,dp(28)));
+        addGap(content,dp(34));
+        content.addView(progress,new LinearLayout.LayoutParams(-1,dp(7)));
+        addGap(content,dp(12));
+        content.addView(state,new LinearLayout.LayoutParams(-1,dp(24)));
+        content.addView(percent,new LinearLayout.LayoutParams(-1,dp(24)));
+        addGap(content,dp(30));
+        content.addView(footer,new LinearLayout.LayoutParams(-1,dp(22)));
+        FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER);
+        splash.addView(content,cp);
+        setContentView(splash);
+        final int[] value={0};
+        final Runnable[] tick={null};
+        tick[0]=()->{
+            value[0]=Math.min(100,value[0]+4);
+            progress.setProgress(value[0]);
+            percent.setText(value[0]+"%");
+            if(value[0]<100){handler.postDelayed(tick[0],42);}
+            else{state.setText("ARENA READY");handler.postDelayed(this::showMenu,180);}
+        };
+        handler.postDelayed(tick[0],90);
     }
 
     private GradientDrawable panel(int color,int stroke) {
