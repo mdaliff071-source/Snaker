@@ -133,7 +133,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
    draw(circle(lx,ly,92.0f),GL_LINE_LOOP,.025f,.18f,.34f);
  }
  std::vector<float> stars;for(int i=0;i<55;i++){float x=cameraX+fmodf((float)(i*173+37),hw*1.8f)-hw*.9f;float y=cameraY+fmodf((float)(i*293+91),hh*1.8f)-hh*.9f;stars.push_back(x);stars.push_back(y);}
- for(size_t si=0;si+1<stars.size();si+=2){float twinkle=.48f+.42f*(.5f+.5f*sinf(animationTime*2.2f+(float)si*1.71f));std::vector<float> star={stars[si],stars[si+1]};draw(star,GL_POINTS,.18f*twinkle,.48f*twinkle,.82f*twinkle,.35f+.55f*twinkle);}
+ float starTwinkle=.62f+.28f*sinf(animationTime*2.2f);draw(stars,GL_POINTS,.18f*starTwinkle,.48f*starTwinkle,.82f*starTwinkle,.45f+.40f*starTwinkle);
  // Smooth boost particles are emitted behind the local player and fade naturally.
  float localAngle=0.0f,bestDist=1.0e30f;
  for(size_t i=0;i+8<p.size();i+=9){float dx=p[i]-cameraX,dy=p[i+1]-cameraY,d=dx*dx+dy*dy;if(d<bestDist){bestDist=d;localAngle=p[i+5];}}
