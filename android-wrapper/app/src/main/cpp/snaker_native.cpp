@@ -60,15 +60,14 @@ static void drawStrawberry(float x,float y,float r,float cr,float cg,float cb,fl
  draw(circle(x-r*.27f,y-r*.36f,r*.10f),GL_TRIANGLE_FAN,1.0f,.72f,.66f);
 }
 static void drawSpaceFood(float x,float y,float r,float cr,float cg,float cb,float pulse){
- unsigned int seed=(unsigned int)(fabsf(x)*17.0f+fabsf(y)*31.0f);int kind=(seed^(seed>>7))%5;
- if(kind==0){drawStrawberry(x,y,r,cr,cg,cb,pulse);return;}
- if(kind==1){draw(circle(x,y,r*.82f*pulse),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x,y,r*.48f),GL_TRIANGLE_FAN,1.0f,.72f,.22f);draw(circle(x,y,r*.25f),GL_TRIANGLE_FAN,.16f,.25f,.58f);return;}
- if(kind==2){std::vector<float> star={x,y};for(int i=0;i<=10;i++){float a=-1.5707963f+i*3.1415926f/5.0f,rr=(i%2==0?r:r*.46f)*pulse;star.push_back(x+cosf(a)*rr);star.push_back(y+sinf(a)*rr);}draw(star,GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x-r*.18f,y-r*.18f,r*.12f),GL_TRIANGLE_FAN,1.0f,.95f,.68f);return;}
- if(kind==3){draw(circle(x,y,r*.75f*pulse),GL_TRIANGLE_FAN,cr,cg,cb);draw(circle(x,y,r*.38f),GL_TRIANGLE_FAN,.025f,.07f,.20f);draw(circle(x-r*.24f,y-r*.24f,r*.13f),GL_TRIANGLE_FAN,1.0f,.9f,.6f);std::vector<float> orbit={x-r*1.05f,y-r*.20f,x+r*1.05f,y+r*.20f};draw(orbit,GL_LINES,1.0f,.85f,.42f);return;}
- // Tiny paw-shaped space biscuit.
- draw(circle(x,y+r*.12f,r*.48f*pulse),GL_TRIANGLE_FAN,cr,cg,cb);
- for(int k=0;k<4;k++){float a=-2.35f+k*.78f;draw(circle(x+cosf(a)*r*.48f,y-r*.43f+sinf(a)*r*.12f,r*.22f),GL_TRIANGLE_FAN,cr,cg,cb);}
- draw(circle(x-r*.13f,y+r*.02f,r*.10f),GL_TRIANGLE_FAN,1.0f,.88f,.58f);
+ // Bright glossy orb food, matching the reference game's simple glowing pellets.
+ float rr=r*.92f*pulse;
+ draw(circle(x,y,rr*2.05f),GL_TRIANGLE_FAN,cr*.45f,cg*.45f,cb*.45f,.10f);
+ draw(circle(x,y,rr*1.55f),GL_TRIANGLE_FAN,cr,cg,cb,.18f);
+ draw(circle(x,y,rr*1.12f),GL_TRIANGLE_FAN,cr*.72f,cg*.72f,cb*.72f,.95f);
+ draw(circle(x-r*.12f,y+r*.10f,rr*.78f),GL_TRIANGLE_FAN,cr,cg,cb,.98f);
+ draw(circle(x-r*.28f,y-r*.30f,rr*.30f),GL_TRIANGLE_FAN,1.0f,1.0f,1.0f,.82f);
+ draw(circle(x+r*.23f,y+r*.28f,rr*.12f),GL_TRIANGLE_FAN,1.0f,1.0f,1.0f,.42f);
 }
 static std::vector<float> ribbon(const std::vector<float>& pts,int off,int count,float radius,std::vector<float>& uv){
  std::vector<float> v;if(count<2)return v;
@@ -119,23 +118,21 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
  float aspect=(float)w/std::max(1,h),hh=850,hw=hh*aspect,cameraX=16800,cameraY=16800,arenaSize=33600;std::vector<float> p,t,f;{std::lock_guard<std::mutex> lock(dataMutex);p=players;t=trails;f=foods;cameraX=camX;cameraY=camY;arenaSize=worldSize;renderHeight+=(camHeight-renderHeight)*0.06f;hh=renderHeight;hw=hh*aspect;}if(!cameraInitialized){renderCamX=cameraX;renderCamY=cameraY;cameraInitialized=true;}renderCamX+=(cameraX-renderCamX)*0.24f;renderCamY+=(cameraY-renderCamY)*0.24f;cameraX=renderCamX;cameraY=renderCamY;
  glUseProgram(program);glUniform4f(viewLoc,cameraX,cameraY,hw,hh);
  if(bgTex){std::vector<float> bg={cameraX-hw,cameraY-hh,cameraX+hw,cameraY-hh,cameraX-hw,cameraY+hh,cameraX+hw,cameraY+hh};std::vector<float> uv={0,0,1,0,0,1,1,1};drawTextured(bg,uv,GL_TRIANGLE_STRIP,bgTex,1,1,1);}
- // Neon arena grid and tiny stars, rendered in world space around the camera.
- std::vector<float> grid;float left=cameraX-hw,right=cameraX+hw,top=cameraY-hh,bottom=cameraY+hh;
- float sx=floorf(left/100.0f)*100.0f,sy=floorf(top/100.0f)*100.0f;
- for(float x=sx;x<=right;x+=100){grid.push_back(x);grid.push_back(top);grid.push_back(x);grid.push_back(bottom);}
- for(float y=sy;y<=bottom;y+=100){grid.push_back(left);grid.push_back(y);grid.push_back(right);grid.push_back(y);}
- float gridPulse=0.82f+0.18f*sinf(animationTime*0.7f);draw(grid,GL_LINES,.028f*gridPulse,.105f*gridPulse,.22f*gridPulse);
- // Arena map: glowing world boundary and four landmark rings.
- std::vector<float> border={0,0,arenaSize,0,arenaSize,0,arenaSize,arenaSize,arenaSize,arenaSize,0,arenaSize,0,arenaSize,0,0};
- draw(border,GL_LINES,.08f,.72f,1.0f);
- for(int k=0;k<4;k++){
-   float lx=(k==0||k==3)?arenaSize*.125f:arenaSize*.875f;
-   float ly=(k<2)?arenaSize*.125f:arenaSize*.875f;
-   draw(circle(lx,ly,150.0f),GL_LINE_LOOP,.04f,.35f,.62f);
-   draw(circle(lx,ly,92.0f),GL_LINE_LOOP,.025f,.18f,.34f);
+ // Deep-space backdrop: no grid or arena markings, just soft distant nebula haze and stars.
+ float left=cameraX-hw,right=cameraX+hw,top=cameraY-hh,bottom=cameraY+hh;
+ float nebulaPulse=.88f+.12f*sinf(animationTime*.32f);
+ draw(circle(cameraX-hw*.52f,cameraY-hh*.38f,hh*.72f),GL_TRIANGLE_FAN,.035f,.055f,.20f,.10f*nebulaPulse);
+ draw(circle(cameraX-hw*.52f,cameraY-hh*.38f,hh*.46f),GL_TRIANGLE_FAN,.055f,.045f,.23f,.08f);
+ draw(circle(cameraX+hw*.55f,cameraY+hh*.42f,hh*.62f),GL_TRIANGLE_FAN,.035f,.045f,.19f,.08f);
+ std::vector<float> stars,dimStars;
+ for(int i=0;i<170;i++){
+   float x=cameraX+fmodf((float)(i*173+37),hw*1.92f)-hw*.96f;
+   float y=cameraY+fmodf((float)(i*293+91),hh*1.92f)-hh*.96f;
+   if(i%4==0){dimStars.push_back(x);dimStars.push_back(y);}else{stars.push_back(x);stars.push_back(y);}
  }
- std::vector<float> stars;for(int i=0;i<55;i++){float x=cameraX+fmodf((float)(i*173+37),hw*1.8f)-hw*.9f;float y=cameraY+fmodf((float)(i*293+91),hh*1.8f)-hh*.9f;stars.push_back(x);stars.push_back(y);}
- float starTwinkle=.62f+.28f*sinf(animationTime*2.2f);draw(stars,GL_POINTS,.18f*starTwinkle,.48f*starTwinkle,.82f*starTwinkle,.45f+.40f*starTwinkle);
+ float starTwinkle=.72f+.22f*sinf(animationTime*2.2f);
+ draw(dimStars,GL_POINTS,.16f,.23f,.48f,.42f);
+ draw(stars,GL_POINTS,.42f*starTwinkle,.55f*starTwinkle,.92f*starTwinkle,.72f);
  // Smooth boost particles are emitted behind the local player and fade naturally.
  float localAngle=0.0f,bestDist=1.0e30f;
  for(size_t i=0;i+8<p.size();i+=9){float dx=p[i]-cameraX,dy=p[i+1]-cameraY,d=dx*dx+dy*dy;if(d<bestDist){bestDist=d;localAngle=p[i+5];}}
@@ -165,7 +162,23 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
   if(fabsf(dxLocal*dxLocal+dyLocal*dyLocal-bestDist)<0.01f){lr=bodyLeftR.load();lg=bodyLeftG.load();lb=bodyLeftB.load();rr=bodyRightR.load();rg=bodyRightG.load();rb=bodyRightB.load();}
   std::vector<float> leftMesh,rightMesh;leftMesh.reserve(body.size());rightMesh.reserve(body.size());
   for(size_t z=0;z+3<body.size();z+=4){float mx=(body[z]+body[z+2])*.5f,my=(body[z+1]+body[z+3])*.5f;leftMesh.push_back(mx);leftMesh.push_back(my);leftMesh.push_back(body[z]);leftMesh.push_back(body[z+1]);rightMesh.push_back(mx);rightMesh.push_back(my);rightMesh.push_back(body[z+2]);rightMesh.push_back(body[z+3]);}
+  // Permanent neon aura and deep edge, then the split-colour body core.
+  uv.clear();auto bodyAura=ribbon(t,off,cnt,bodyRadius+11.0f,uv);draw(bodyAura,GL_TRIANGLE_STRIP,.10f,.42f,.95f,.10f);
+  uv.clear();auto bodyRim=ribbon(t,off,cnt,bodyRadius+5.0f,uv);draw(bodyRim,GL_TRIANGLE_STRIP,.012f,.025f,.075f,.82f);
   draw(leftMesh,GL_TRIANGLE_STRIP,lr,lg,lb);draw(rightMesh,GL_TRIANGLE_STRIP,rr,rg,rb);
+  // Inner luminous core gives each rounded segment a glossy, inflated tube appearance.
+  uv.clear();auto core=ribbon(t,off,cnt,bodyRadius*.70f,uv);
+  draw(core,GL_TRIANGLE_STRIP,std::min(1.0f,lr*.62f+.28f),std::min(1.0f,lg*.62f+.28f),std::min(1.0f,lb*.62f+.28f),.34f);
+  std::vector<float> topShine,lowShade;topShine.reserve(body.size()/2);lowShade.reserve(body.size()/2);
+  for(size_t z=0;z+3<body.size();z+=4){
+    float mx=(body[z]+body[z+2])*.5f,my=(body[z+1]+body[z+3])*.5f;
+    topShine.push_back(mx*.28f+body[z]*.72f);topShine.push_back(my*.28f+body[z+1]*.72f);
+    lowShade.push_back(mx*.22f+body[z+2]*.78f);lowShade.push_back(my*.22f+body[z+3]*.78f);
+  }
+  glLineWidth(std::max(2.0f,bodyRadius*.12f));
+  draw(topShine,GL_LINE_STRIP,std::min(1.0f,lr*1.12f+.25f),std::min(1.0f,lg*1.12f+.25f),std::min(1.0f,lb*1.12f+.25f),.72f);
+  draw(lowShade,GL_LINE_STRIP,rr*.38f,rg*.38f,rb*.38f,.52f);
+  glLineWidth(1.0f);
   for(int paw=3;paw<cnt-2;paw+=12){int at=(off+paw)*2;float dx=t[at+2]-t[at-2],dy=t[at+3]-t[at-1];drawCatPaw(t[at],t[at+1],dx,dy,bodyRadius*.88f,.10f+r*.12f,.10f+g*.12f,.13f+b*.12f);}std::vector<float> shine;shine.reserve(body.size()/2);for(size_t z=0;z+3<body.size();z+=4){shine.push_back(body[z]*.64f+body[z+2]*.36f);shine.push_back(body[z+1]*.64f+body[z+3]*.36f);}glLineWidth(3.0f);draw(shine,GL_LINE_STRIP,std::min(1.0f,r*1.35f+.20f),std::min(1.0f,g*1.35f+.20f),std::min(1.0f,b*1.35f+.20f));glLineWidth(1.0f);
 
   }
