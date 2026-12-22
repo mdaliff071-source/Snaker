@@ -63,6 +63,7 @@ public class NativeGameActivity extends Activity {
     private int localScore=0, localLength=90;
     private boolean offlineDead=false;
     private String selectedSkin="#ffd45a";
+    private String bodyLeftHex="#9be34d",bodyRightHex="#52d9ef";
     private CustomizerGLView customGLView;
     private int customMixMask=0;
     private SharedPreferences saveData;
@@ -78,6 +79,7 @@ public class NativeGameActivity extends Activity {
 
     private native void nativeSetWorld(float[] players,float[] trails,float[] foods,float cameraX,float cameraY,float worldWidth,float worldHeight);
     private native void nativeSetBoost(boolean active);
+    private native void nativeSetBodySideColors(float lr,float lg,float lb,float rr,float rg,float rb);
     private native void nativeSetHeadStyle(int style);
     private native void nativeSetRadar(boolean active,float[] targets,float localX,float localY);
     private native void nativeFoodEaten(float x,float y,int value);
@@ -87,6 +89,7 @@ public class NativeGameActivity extends Activity {
         saveData=getSharedPreferences("snaker_save",MODE_PRIVATE);
         bestScore=saveData.getInt("best_score",0);
         selectedSkin=saveData.getString("skin","#9be34d");
+        bodyLeftHex=saveData.getString("body_left_hex","#9be34d");bodyRightHex=saveData.getString("body_right_hex","#52d9ef");
         selectedHead=saveData.getInt("selected_head",0);
         selectedMode=saveData.getString("game_mode","CLASSIC");
         getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);
@@ -308,6 +311,11 @@ public class NativeGameActivity extends Activity {
         int[] paletteColors={0xff9be34d,0xff52d9ef,0xffa78bfa,0xffff9b4a,0xffff78b7,0xffffd45a,0xffffffff,0xff26324f};
         String[] paletteNames={"LIME","CYAN","VIOLET","ORANGE","PINK","GOLD","WHITE","DARK"};
         for(int i=0;i<paletteColors.length;i++){final int c=paletteColors[i];Button b=button("●",c);b.setTextColor(c);b.setTextSize(22);b.setBackground(panel(c,0xffd5eaff));LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(42),1);bp.setMargins(dp(2),0,dp(2),0);palette.addView(b,bp);b.setOnClickListener(v->{selectedSkin=String.format(java.util.Locale.US,"#%06X",0xffffff&c);customGLView.setSnakeColor(c);});}
+        TextView sideTitle=text("SPLIT BODY HEX COLOURS • LEFT / RIGHT",13,0xff7fe7ff,true);
+        LinearLayout sideInputs=new LinearLayout(this);sideInputs.setOrientation(LinearLayout.HORIZONTAL);sideInputs.setGravity(Gravity.CENTER);
+        EditText leftHex=new EditText(this);leftHex.setSingleLine(true);leftHex.setText(bodyLeftHex);leftHex.setHint("#RRGGBB");leftHex.setTextColor(Color.WHITE);leftHex.setHintTextColor(0xff9ab2ca);leftHex.setTextSize(14);leftHex.setInputType(android.text.InputType.TYPE_CLASS_TEXT);leftHex.setBackground(panel(0xff0b1c33,0xff42658a));leftHex.setPadding(dp(8),0,dp(8),0);
+        EditText rightHex=new EditText(this);rightHex.setSingleLine(true);rightHex.setText(bodyRightHex);rightHex.setHint("#RRGGBB");rightHex.setTextColor(Color.WHITE);rightHex.setHintTextColor(0xff9ab2ca);rightHex.setTextSize(14);rightHex.setInputType(android.text.InputType.TYPE_CLASS_TEXT);rightHex.setBackground(panel(0xff0b1c33,0xff42658a));rightHex.setPadding(dp(8),0,dp(8),0);
+        LinearLayout.LayoutParams hx=new LinearLayout.LayoutParams(0,dp(48),1);hx.setMargins(dp(3),0,dp(3),0);sideInputs.addView(leftHex,hx);sideInputs.addView(rightHex,hx);
         TextView foodTitle=text("JUICE INGREDIENTS  •  PICK ANY",13,0xffffd68b,true);
         LinearLayout foods=new LinearLayout(this);foods.setOrientation(LinearLayout.HORIZONTAL);foods.setGravity(Gravity.CENTER);
         String[] foodNames={"🍓 Berry","🥭 Mango","🍋 Lemon","🍇 Grape","🥝 Kiwi"};
@@ -317,9 +325,18 @@ public class NativeGameActivity extends Activity {
         Button apply=button("APPLY BODY COLOUR",0xff218d59);
         TextView mixStatus=text("Pick ingredients and blend a new colour.",12,0xffd6e8fb,false);mixStatus.setGravity(Gravity.CENTER);
         blend.setOnClickListener(v->{if(customMixMask==0){Toast.makeText(this,"Pehle kam se kam ek food choose karo",Toast.LENGTH_SHORT).show();return;}int[] cs=foodColors;int rr=0,gg=0,bb=0,n=0;for(int i=0;i<cs.length;i++)if((customMixMask&(1<<i))!=0){rr+=Color.red(cs[i]);gg+=Color.green(cs[i]);bb+=Color.blue(cs[i]);n++;}int mixed=Color.rgb(rr/n,gg/n,bb/n);selectedSkin=String.format(java.util.Locale.US,"#%06X",0xffffff&mixed);customGLView.setSnakeColor(mixed);customGLView.setJuiceColor(mixed);mixStatus.setText("JUICE MIXED!  "+selectedSkin+"  •  Ready to apply");customMixMask=0;customGLView.setIngredients(0);});
-        apply.setOnClickListener(v->{saveData.edit().putString("skin",selectedSkin).apply();Toast.makeText(this,"Snake body colour saved!",Toast.LENGTH_SHORT).show();if(customGLView!=null){customGLView.onPause();customGLView=null;}showMenu();});
+        apply.setOnClickListener(v->{
+            String lh=leftHex.getText().toString().trim(),rh=rightHex.getText().toString().trim();
+            try{
+                if(!lh.matches("#[0-9a-fA-F]{6}")||!rh.matches("#[0-9a-fA-F]{6}"))throw new IllegalArgumentException();
+                Color.parseColor(lh);Color.parseColor(rh);bodyLeftHex=lh.toUpperCase(java.util.Locale.US);bodyRightHex=rh.toUpperCase(java.util.Locale.US);
+                saveData.edit().putString("skin",selectedSkin).putString("body_left_hex",bodyLeftHex).putString("body_right_hex",bodyRightHex).apply();
+                Toast.makeText(this,"Left + right body colours saved!",Toast.LENGTH_SHORT).show();
+                if(customGLView!=null){customGLView.onPause();customGLView=null;}showMenu();
+            }catch(Exception ex){Toast.makeText(this,"Invalid HEX! Example: #FF00AA",Toast.LENGTH_LONG).show();}
+        });
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);
-        panel.addView(heading);panel.addView(help);addGap(panel,dp(8));panel.addView(paletteTitle);panel.addView(palette,new LinearLayout.LayoutParams(-1,dp(46)));addGap(panel,dp(8));panel.addView(foodTitle);panel.addView(foods,new LinearLayout.LayoutParams(-1,dp(52)));addGap(panel,dp(8));panel.addView(blend,new LinearLayout.LayoutParams(-1,dp(48)));panel.addView(mixStatus);addGap(panel,dp(6));panel.addView(apply,new LinearLayout.LayoutParams(-1,dp(48)));panel.addView(back,new LinearLayout.LayoutParams(-1,dp(44)));
+        panel.addView(heading);panel.addView(help);addGap(panel,dp(8));panel.addView(paletteTitle);panel.addView(palette,new LinearLayout.LayoutParams(-1,dp(46)));addGap(panel,dp(8));panel.addView(sideTitle);panel.addView(sideInputs,new LinearLayout.LayoutParams(-1,dp(50)));addGap(panel,dp(8));panel.addView(foodTitle);panel.addView(foods,new LinearLayout.LayoutParams(-1,dp(52)));addGap(panel,dp(8));panel.addView(blend,new LinearLayout.LayoutParams(-1,dp(48)));panel.addView(mixStatus);addGap(panel,dp(6));panel.addView(apply,new LinearLayout.LayoutParams(-1,dp(48)));panel.addView(back,new LinearLayout.LayoutParams(-1,dp(44)));
         scroll.addView(panel);FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-1,-1);sp.topMargin=dp(270);room.addView(scroll,sp);setContentView(room);
     }
 
@@ -413,7 +430,8 @@ public class NativeGameActivity extends Activity {
     private void startGame(boolean useOnline){
         String savedName=nameInput.getText().toString().trim();if(savedName.length()==0)savedName="Player";
         saveData.edit().putString("player_name",savedName).putString("skin",selectedSkin).apply();
-        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;nativeSetHeadStyle(selectedHead);portalCooldown=0;offlineDead=false;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=12;angle=0;targetAngle=0;boost=false;playerId="";
+        handler.removeCallbacks(sendLoop);online=useOnline;playing=true;nativeSetHeadStyle(selectedHead);
+        try{int lc=Color.parseColor(bodyLeftHex),rc=Color.parseColor(bodyRightHex);nativeSetBodySideColors(Color.red(lc)/255f,Color.green(lc)/255f,Color.blue(lc)/255f,Color.red(rc)/255f,Color.green(rc)/255f,Color.blue(rc)/255f);}catch(Exception ignored){nativeSetBodySideColors(.61f,.89f,.30f,.32f,.85f,.94f);}portalCooldown=0;offlineDead=false;nativeSetBoost(false);onlineTrails.clear();localScore=0;localLength=12;angle=0;targetAngle=0;boost=false;playerId="";
         float spawnAngle=random.nextFloat()*6.28318f;float[] spawnPoint=useOnline?new float[]{16800f,16800f}:randomMapPoint(OFFLINE_WORLD_RADIUS*.70f);localX=spawnPoint[0];localY=spawnPoint[1];mapX=localX;mapY=localY;angle=useOnline?0f:spawnAngle;targetAngle=angle;localTrail.clear();localFoods.clear();localCrates.clear();localMagnets.clear();offlineBots.clear();radarEnabled=true;synchronized(mapObjects){mapObjects.clear();}
         for(int i=0;i<localLength;i++)localTrail.add(new float[]{localX-(float)Math.cos(angle)*i*7.75f,localY-(float)Math.sin(angle)*i*7.75f});
         if(!useOnline){int[] botColors={Color.rgb(255,90,90),Color.rgb(90,190,255),Color.rgb(255,190,60),Color.rgb(190,110,255),Color.rgb(70,230,170)};for(int i=0;i<20;i++)offlineBots.add(createOfflineBot(botColors[i%botColors.length]));}
