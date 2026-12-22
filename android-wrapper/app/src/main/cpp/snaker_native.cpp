@@ -166,6 +166,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
   uv.clear();auto bodyAura=ribbon(t,off,cnt,bodyRadius+11.0f,uv);draw(bodyAura,GL_TRIANGLE_STRIP,.10f,.42f,.95f,.10f);
   uv.clear();auto bodyRim=ribbon(t,off,cnt,bodyRadius+5.0f,uv);draw(bodyRim,GL_TRIANGLE_STRIP,.012f,.025f,.075f,.82f);
   draw(leftMesh,GL_TRIANGLE_STRIP,lr,lg,lb);draw(rightMesh,GL_TRIANGLE_STRIP,rr,rg,rb);
+  // Soft segment seams add the subtle linked, rounded scale rhythm seen in polished snake games.
+  std::vector<float> seams;seams.reserve((body.size()/4/6+1)*4);
+  for(size_t z=0;z+3<body.size();z+=24){seams.push_back(body[z]);seams.push_back(body[z+1]);seams.push_back(body[z+2]);seams.push_back(body[z+3]);}
+  glLineWidth(std::max(1.0f,bodyRadius*.055f));draw(seams,GL_LINES,.008f,.018f,.052f,.22f);glLineWidth(1.0f);
   // Inner luminous core gives each rounded segment a glossy, inflated tube appearance.
   uv.clear();auto core=ribbon(t,off,cnt,bodyRadius*.70f,uv);
   draw(core,GL_TRIANGLE_STRIP,std::min(1.0f,lr*.62f+.28f),std::min(1.0f,lg*.62f+.28f),std::min(1.0f,lb*.62f+.28f),.34f);
@@ -183,7 +187,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_mdaliff_snaker_SnakerRenderer_nativeR
 
   }
   float x=p[i],y=p[i+1],cs=cosf(ang),sn=sinf(ang),rad=(28.0f+150.0f*growth);if(boosting){draw(circle(x,y,rad*1.72f),GL_TRIANGLE_FAN,.025f,.32f,1.0f,.12f);draw(circle(x,y,rad*1.38f),GL_TRIANGLE_FAN,.10f,.72f,1.0f,.16f);}draw(circle(x+rad*.10f,y+rad*.22f,rad*1.30f),GL_TRIANGLE_FAN,.005f,.012f,.025f,.30f);draw(circle(x,y,rad*1.24f),GL_TRIANGLE_FAN,r*.22f,g*.22f,b*.22f);std::vector<float> q={x+cs*rad-sn*rad,y+sn*rad+cs*rad,x+cs*rad+sn*rad,y+sn*rad-cs*rad,x-cs*rad+sn*rad,y-sn*rad-cs*rad,x-cs*rad-sn*rad,y-sn*rad+cs*rad};
-  if(headTex){static const float headPalette[8][3]={{1,1,1},{.55f,.88f,1},{.78f,.62f,1},{1,.66f,.42f},{1,.55f,.78f},{.95f,.92f,.58f},{.68f,1,.65f},{.95f,.72f,.95f}};int hs=headStyle.load()%8;drawTextured(q,{1,0,0,0,0,1,1,1},GL_TRIANGLE_FAN,headTex,1.0f,1.0f,1.0f);}else{draw(circle(x,y,rad*1.08f),GL_TRIANGLE_FAN,.04f,.36f,.92f);draw(circle(x,y,rad*.91f),GL_TRIANGLE_FAN,.10f,.72f,1.0f);draw(circle(x+cs*rad*.18f-sn*rad*.34f,y+sn*rad*.18f+cs*rad*.34f,rad*.61f),GL_TRIANGLE_FAN,r,g,b);float ex=x+cs*rad*.30f,ey=y+sn*rad*.30f;draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);}
+  // A soft coloured halo and thin rim unify the selected head art with the glossy body.
+  draw(circle(x,y,rad*1.19f),GL_TRIANGLE_FAN,r*.30f,g*.30f,b*.30f,.20f);
+  draw(circle(x,y,rad*1.10f),GL_LINE_LOOP,std::min(1.0f,r*.72f+.22f),std::min(1.0f,g*.72f+.22f),std::min(1.0f,b*.72f+.22f),.58f);
+  if(headTex){static const float headPalette[8][3]={{1,1,1},{.55f,.88f,1},{.78f,.62f,1},{1,.66f,.42f},{1,.55f,.78f},{.95f,.92f,.58f},{.68f,1,.65f},{.95f,.72f,.95f}};int hs=headStyle.load()%8;drawTextured(q,{1,0,0,0,0,1,1,1},GL_TRIANGLE_FAN,headTex,1.0f,1.0f,1.0f);
+    float hx=x-cs*rad*.34f-sn*rad*.34f,hy=y-sn*rad*.34f+cs*rad*.34f;
+    draw(circle(hx,hy,rad*.105f),GL_TRIANGLE_FAN,1.0f,1.0f,1.0f,.16f);
+  }else{draw(circle(x,y,rad*1.08f),GL_TRIANGLE_FAN,.04f,.36f,.92f);draw(circle(x,y,rad*.91f),GL_TRIANGLE_FAN,.10f,.72f,1.0f);draw(circle(x+cs*rad*.18f-sn*rad*.34f,y+sn*rad*.18f+cs*rad*.34f,rad*.61f),GL_TRIANGLE_FAN,r,g,b);float ex=x+cs*rad*.30f,ey=y+sn*rad*.30f;draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.15f),GL_TRIANGLE_FAN,1,1,1);draw(circle(ex-sn*rad*.23f,ey+cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);draw(circle(ex+sn*rad*.23f,ey-cs*rad*.23f,rad*.075f),GL_TRIANGLE_FAN,.03f,.08f,.16f);}
  }
  // Food, unopened crates and magnets share an 8-float world-object record.
  for(size_t i=0;i+7<f.size();i+=8){float x=f[i],y=f[i+1],r=std::max(4.0f,f[i+2]),cr=f[i+3],cg=f[i+4],cb=f[i+5],type=f[i+6];if(type>1.5f){draw(circle(x,y,20),GL_LINE_LOOP,.08f,.58f,.9f);draw(circle(x,y,11),GL_LINE_LOOP,.45f,.9f,1.0f);std::vector<float> prongs={x-9,y+7,x-9,y+16,x+9,y+7,x+9,y+16};draw(prongs,GL_LINES,.65f,.95f,1.0f);continue;}if(type>.5f){std::vector<float> box={x-r,y-r,x+r,y-r,x+r,y-r,x+r,y+r,x+r,y+r,x-r,y+r,x-r,y+r,x-r,y-r,x-r,y-r,x+r,y+r,x+r,y-r,x-r,y+r};draw(box,GL_LINES,.95f,.67f,.32f);continue;}float pulse=1.0f+0.08f*sinf(animationTime*5.2f+x*.013f+y*.009f);draw(circle(x+r*.10f,y+r*.24f,r*1.48f*pulse),GL_TRIANGLE_FAN,.005f,.012f,.028f,.34f);draw(circle(x,y,r*1.55f*pulse),GL_TRIANGLE_FAN,cr*.35f,cg*.35f,cb*.35f,.34f+.10f*sinf(animationTime*3.0f+x*.01f));drawSpaceFood(x,y,r*1.18f,cr,cg,cb,pulse);draw(circle(x-r*.28f,y-r*.30f,r*.12f),GL_TRIANGLE_FAN,1.0f,1.0f,1.0f,.48f);int mult=std::max(1,std::min(9,(int)f[i+7]));drawFoodDigit(x-3.5f,y-r-17.0f,mult,1.0f+mult*.08f);}
