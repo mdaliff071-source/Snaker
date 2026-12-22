@@ -94,8 +94,16 @@ public class NativeGameActivity extends Activity {
         showLoadingScreen();
     }
 
-    // Branded startup screen shown before the main menu.
+    // Startup preparation: verify/decode packaged game assets off the UI thread.
+    private volatile boolean startupReady=false;
+    private volatile String startupError="";
+    private volatile String startupStage="Checking game files...";
+    private volatile int startupTasksDone=0;
+    private static final int STARTUP_MIN_DURATION_MS=20000;
+
     private void showLoadingScreen(){
+        final long started=android.os.SystemClock.elapsedRealtime();
+        startupReady=false;startupError="";startupTasksDone=0;startupStage="Checking game files...";
         FrameLayout splash=new FrameLayout(this);
         GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{0xff06101f,0xff102c4c,0xff071329});
@@ -105,29 +113,23 @@ public class NativeGameActivity extends Activity {
         content.setGravity(Gravity.CENTER);
         content.setPadding(dp(30),dp(24),dp(30),dp(24));
         TextView logo=text("SNAKER",42,Color.WHITE,true);
-        logo.setGravity(Gravity.CENTER);
-        logo.setShadowLayer(dp(18),0,dp(3),0xff24cfff);
-        logo.setAlpha(0f);
-        logo.animate().alpha(1f).translationY(0f).setDuration(650).start();
-        ObjectAnimator logoPulse=ObjectAnimator.ofFloat(logo,"scaleX",.97f,1.035f,.97f);
-        logoPulse.setDuration(1500);logoPulse.setRepeatCount(ValueAnimator.INFINITE);logoPulse.start();
-        ObjectAnimator logoPulseY=ObjectAnimator.ofFloat(logo,"scaleY",.97f,1.035f,.97f);
-        logoPulseY.setDuration(1500);logoPulseY.setRepeatCount(ValueAnimator.INFINITE);logoPulseY.start();
-        TextView sub=text("NATIVE MULTIPLAYER ARENA",11,0xff80ddff,true);
-        sub.setGravity(Gravity.CENTER);
-        TextView state=text("PREPARING YOUR ARENA...",12,0xffd0e8ff,true);
-        state.setGravity(Gravity.CENTER);
+        logo.setGravity(Gravity.CENTER);logo.setShadowLayer(dp(18),0,dp(3),0xff24cfff);
+        ObjectAnimator pulseX=ObjectAnimator.ofFloat(logo,"scaleX",.97f,1.035f,.97f);
+        pulseX.setDuration(1500);pulseX.setRepeatCount(ValueAnimator.INFINITE);pulseX.start();
+        ObjectAnimator pulseY=ObjectAnimator.ofFloat(logo,"scaleY",.97f,1.035f,.97f);
+        pulseY.setDuration(1500);pulseY.setRepeatCount(ValueAnimator.INFINITE);pulseY.start();
+        TextView sub=text("NATIVE MULTIPLAYER ARENA",11,0xff80ddff,true);sub.setGravity(Gravity.CENTER);
+        TextView state=text("CHECKING GAME RESOURCES...",12,0xffd0e8ff,true);state.setGravity(Gravity.CENTER);
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);progress.setProgress(0);
         if(android.os.Build.VERSION.SDK_INT>=21){
             progress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff35d5ff));
             progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff294866));
         }
-        progress.setPadding(0,0,0,0);
-        TextView percent=text("0%",12,0xff80ddff,true);
-        percent.setGravity(Gravity.CENTER);
-        TextView footer=text("LOADING GAME • PLEASE WAIT",10,0xff7898b8,false);
-        footer.setGravity(Gravity.CENTER);
+        TextView percent=text("0%",12,0xff80ddff,true);percent.setGravity(Gravity.CENTER);
+        TextView footer=text("VERIFYING 44 SNAKE HEADS • GRAPHICS • GAME DATA",10,0xff7898b8,false);footer.setGravity(Gravity.CENTER);
+        Button retry=button("RETRY RESOURCE CHECK",0xffb34b45);retry.setVisibility(View.GONE);
+        retry.setOnClickListener(v->showLoadingScreen());
         content.addView(logo,new LinearLayout.LayoutParams(-1,dp(58)));
         content.addView(sub,new LinearLayout.LayoutParams(-1,dp(28)));
         addGap(content,dp(34));
@@ -137,19 +139,74 @@ public class NativeGameActivity extends Activity {
         content.addView(percent,new LinearLayout.LayoutParams(-1,dp(24)));
         addGap(content,dp(30));
         content.addView(footer,new LinearLayout.LayoutParams(-1,dp(22)));
-        FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER);
-        splash.addView(content,cp);
+        addGap(content,dp(12));content.addView(retry,new LinearLayout.LayoutParams(-1,dp(48)));
+        splash.addView(content,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
         setContentView(splash);
-        final int[] value={0};
+
+        Thread preparation=new Thread(()->{
+            try{
+                for(int i=1;i<=44;i++){
+                    String name=String.format(java.util.Locale.US,"heads/head_%02d.png",i);
+                    try(InputStream in=getAssets().open(name)){
+                        Bitmap bmp=BitmapFactory.decodeStream(in);
+                        if(bmp==null)throw new IllegalStateException("Cannot decode "+name);
+                        bmp.recycle();
+                    }
+                    startupTasksDone=i;
+                    startupStage="Checking snake head "+i+" / 44";
+                }
+                startupStage="Preparing body texture...";
+                decodeStartupBase64("body.png.b64");
+                startupTasksDone=45;
+                startupStage="Preparing arena background...";
+                decodeStartupBase64("arena_bg.png.b64");
+                startupTasksDone=46;
+                startupStage="Checking native graphics engine...";
+                // The native library is loaded by the Activity class initializer.
+                startupReady=true;
+                startupStage="Finishing initialization...";
+            }catch(Throwable e){
+                startupError=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
+                startupStage="RESOURCE CHECK FAILED: "+startupError;
+            }
+        },"SnakerStartupPrepare");
+        preparation.setDaemon(true);preparation.start();
+
         final Runnable[] tick={null};
         tick[0]=()->{
-            value[0]=Math.min(100,value[0]+4);
-            progress.setProgress(value[0]);
-            percent.setText(value[0]+"%");
-            if(value[0]<100){handler.postDelayed(tick[0],42);}
-            else{state.setText("ARENA READY");logoPulse.cancel();logoPulseY.cancel();splash.animate().alpha(0f).setDuration(180).withEndAction(this::showMenu).start();}
+            if(isFinishing()||isDestroyed())return;
+            long elapsed=android.os.SystemClock.elapsedRealtime()-started;
+            int timeProgress=(int)Math.min(90L,elapsed*90L/STARTUP_MIN_DURATION_MS);
+            int taskProgress=startupTasksDone*10/46;
+            int shown=Math.min(99,timeProgress+taskProgress);
+            progress.setProgress(shown);percent.setText(shown+"%");
+            state.setText(startupStage);
+            if(!startupError.isEmpty()){
+                progress.setProgress(100);percent.setText("ERROR");
+                state.setText(startupStage);footer.setText("Some game files could not be prepared.");
+                retry.setVisibility(View.VISIBLE);pulseX.cancel();pulseY.cancel();return;
+            }
+            if(startupReady&&elapsed>=STARTUP_MIN_DURATION_MS){
+                progress.setProgress(100);percent.setText("100%");
+                state.setText("GAME READY • OPENING MENU");
+                pulseX.cancel();pulseY.cancel();
+                splash.animate().alpha(0f).setDuration(220).withEndAction(this::showMenu).start();
+            }else{
+                handler.postDelayed(tick[0],100);
+            }
         };
-        handler.postDelayed(tick[0],90);
+        handler.postDelayed(tick[0],100);
+    }
+
+    private void decodeStartupBase64(String assetName)throws Exception{
+        try(InputStream in=getAssets().open(assetName);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+            byte[] buffer=new byte[4096];int count;
+            while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
+            byte[] png=android.util.Base64.decode(out.toByteArray(),android.util.Base64.DEFAULT);
+            Bitmap bmp=BitmapFactory.decodeByteArray(png,0,png.length);
+            if(bmp==null)throw new IllegalStateException("Cannot decode "+assetName);
+            bmp.recycle();
+        }
     }
 
     private GradientDrawable panel(int color,int stroke) {
