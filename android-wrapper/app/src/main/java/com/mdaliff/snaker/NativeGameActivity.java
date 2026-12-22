@@ -438,7 +438,7 @@ public class NativeGameActivity extends Activity {
         for(int i=0;i<650;i++)localFoods.add(createOfflineFood());
         for(int i=0;i<24;i++)localCrates.add(randomMapPoint(OFFLINE_WORLD_RADIUS-100f));
         for(int i=0;i<12;i++)localMagnets.add(randomMapPoint(OFFLINE_WORLD_RADIUS-100f));
-        surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);int displayWidth=getResources().getDisplayMetrics().widthPixels;int displayHeight=getResources().getDisplayMetrics().heightPixels;float renderScale=Math.min(1.0f,800.0f/Math.max(displayWidth,displayHeight));surface.getHolder().setFixedSize(Math.max(1,Math.round(displayWidth*renderScale)),Math.max(1,Math.round(displayHeight*renderScale)));gameRenderer=new SnakerRenderer(this);gameRenderer.setSelectedHead(selectedHead);surface.setRenderer(gameRenderer);surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        surface=new GLSurfaceView(this);surface.setEGLContextClientVersion(2);surface.setEGLConfigChooser(8,8,8,8,16,0);surface.setPreserveEGLContextOnPause(true);gameRenderer=new SnakerRenderer(this);gameRenderer.setSelectedHead(selectedHead);surface.setRenderer(gameRenderer);surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         gameLayer=new FrameLayout(this);gameLayer.addView(surface,new FrameLayout.LayoutParams(-1,-1));nameOverlay=new NameOverlay();gameLayer.addView(nameOverlay,new FrameLayout.LayoutParams(-1,-1));
         TextView hud=text("SCORE  0",16,Color.WHITE,true);hud.setPadding(dp(14),dp(9),dp(14),dp(9));hud.setBackground(panel(0xdd102b49,0xff328bd0));scoreView=hud;
         FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);hp.setMargins(dp(12),dp(12),0,0);gameLayer.addView(hud,hp);
@@ -470,13 +470,33 @@ public class NativeGameActivity extends Activity {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         MiniMap(){super(NativeGameActivity.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
         @Override protected void onDraw(Canvas c){
-            float w=getWidth(),h=getHeight(),cx=w*.5f,cy=h*.53f,pad=dp(7),innerW=w-pad*2,innerH=h-pad*2,mapSize=online?33600f:OFFLINE_WORLD_SIZE,scale=Math.min(innerW,innerH)/mapSize;
-            paint.setStyle(Paint.Style.FILL);paint.setColor(0xf20a1b30);c.drawRoundRect(0,0,w,h,dp(12),dp(12),paint);
+            float w=getWidth(),h=getHeight(),cx=w*.5f,cy=h*.48f,pad=dp(8);
+            // Player-centred radar: show only the nearby 6000 x 6000 world area.
+            float range=3000f,scale=Math.min((w-pad*2)/(range*2f),(h-pad*2-dp(12))/(range*2f));
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xf209172b);c.drawRoundRect(0,0,w,h,dp(12),dp(12),paint);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(0xff39cfff);c.drawRoundRect(dp(2),dp(2),w-dp(2),h-dp(2),dp(10),dp(10),paint);
-            paint.setStrokeWidth(dp(1));paint.setColor(0x6659c9f2);c.drawCircle(cx,cy,Math.min(w,h)*.20f,paint);c.drawCircle(cx,cy,Math.min(w,h)*.39f,paint);
-            c.drawLine(cx,dp(13),cx,h-dp(17),paint);c.drawLine(dp(8),cy,w-dp(8),cy,paint);
-            synchronized(mapObjects){for(float[] o:mapObjects){float ox=pad+o[0]*scale,oy=pad+o[1]*scale;if(ox<pad||ox>w-pad||oy<pad||oy>h-pad)continue;paint.setStyle(Paint.Style.FILL);int type=(int)o[2];paint.setColor(type==1?0xffffad45:type==2?0xff36efff:type==3?0xffff526b:0xffffe16a);float radius=type==3?dp(3.4f):type==1?dp(2.5f):type==2?dp(3):dp(2);c.drawCircle(ox,oy,radius,paint);}}paint.setStyle(Paint.Style.FILL);paint.setColor(0xff39cfff);float selfX=pad+Math.max(0,Math.min(mapSize,localX))*scale,selfY=pad+Math.max(0,Math.min(mapSize,localY))*scale;c.drawCircle(selfX,selfY,dp(5),paint);paint.setColor(Color.WHITE);c.drawCircle(selfX,selfY,dp(2),paint);
-            paint.setTextSize(dp(8));paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setColor(0xffd7f5ff);c.drawText("RADAR  •  FOOD  BOX  MAGNET",dp(7),h-dp(6),paint);
+            paint.setStrokeWidth(dp(1));paint.setColor(0x6659c9f2);
+            c.drawCircle(cx,cy,Math.min(w,h)*.20f,paint);c.drawCircle(cx,cy,Math.min(w,h)*.39f,paint);
+            c.drawLine(cx,pad,cx,h-pad-dp(12),paint);c.drawLine(pad,cy,w-pad,cy,paint);
+            c.save();c.clipRect(pad,pad,w-pad,h-pad-dp(12));
+            synchronized(mapObjects){
+                for(float[] o:mapObjects){
+                    float dx=o[0]-localX,dy=o[1]-localY;
+                    if(Math.abs(dx)>range||Math.abs(dy)>range)continue;
+                    float ox=cx+dx*scale,oy=cy+dy*scale;
+                    int type=(int)o[2];
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(type==1?0xffffad45:type==2?0xff36efff:type==3?0xffff526b:0xffffe16a);
+                    float radius=type==3?dp(3.4f):type==1?dp(2.5f):type==2?dp(3):dp(2);
+                    c.drawCircle(ox,oy,radius,paint);
+                }
+            }
+            c.restore();
+            // Player stays at the centre; white core distinguishes the local snake.
+            paint.setStyle(Paint.Style.FILL);paint.setColor(0xff39cfff);c.drawCircle(cx,cy,dp(5),paint);
+            paint.setColor(Color.WHITE);c.drawCircle(cx,cy,dp(2),paint);
+            paint.setTextSize(dp(8));paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setColor(0xffd7f5ff);
+            c.drawText("NEARBY RADAR  •  FOOD  BOT  BOX",dp(7),h-dp(5),paint);
         }
     }
     private void connect(){
